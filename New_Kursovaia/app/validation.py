@@ -36,7 +36,9 @@ def validate_phone_or_empty(value: str | None) -> tuple[bool, str]:
     return True, ""
 
 
-def validate_positive_int_str(value: str | None, label: str, *, required: bool) -> tuple[bool, str]:
+def validate_positive_int_str(
+    value: str | None, label: str, *, required: bool
+) -> tuple[bool, str]:
     v = clean_text(value)
     if not v:
         return (False, f"Укажите '{label}'.") if required else (True, "")

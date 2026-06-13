@@ -1,4 +1,3 @@
-# settings_store.py — локальные настройки приложения (JSON)
 from __future__ import annotations
 
 import json

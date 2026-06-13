@@ -7,7 +7,6 @@ from sqlalchemy import text
 
 from . import database as _db
 
-
 _RU_TO_LAT = {
     "а": "a",
     "б": "b",
@@ -61,18 +60,14 @@ def _transliterate_ru(text: str) -> str:
 
 def _ensure_meta_table() -> None:
     with _db.engine.begin() as conn:
-        conn.execute(
-            text(
-                """
+        conn.execute(text("""
                 CREATE TABLE IF NOT EXISTS custom_tables (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL UNIQUE,
                     table_name TEXT NOT NULL UNIQUE,
                     fields_json TEXT NOT NULL
                 )
-                """
-            )
-        )
+                """))
 
 
 def _slug(raw: str) -> str:
@@ -112,20 +107,35 @@ def create_custom_table(title: str, field_names: list[str]) -> tuple[bool, str]:
         if col in used_cols:
             col = f"{col}_{idx}"
         used_cols.add(col)
-        fields.append({"name": name, "column": col, "placeholder": f"{{Ext_{table_slug}_{col}}}"})
+        fields.append(
+            {"name": name, "column": col, "placeholder": f"{{Ext_{table_slug}_{col}}}"}
+        )
 
     col_sql = ", ".join(f'"{f["column"]}" TEXT' for f in fields)
-    ddl = f'CREATE TABLE "{table_name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, {col_sql})'
+    ddl = (
+        f'CREATE TABLE "{table_name}" (id INTEGER PRIMARY KEY AUTOINCREMENT, {col_sql})'
+    )
 
     try:
         with _db.engine.begin() as conn:
-            exists = conn.execute(text("SELECT COUNT(*) FROM custom_tables WHERE title=:t OR table_name=:tn"), {"t": t, "tn": table_name}).scalar()
+            exists = conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM custom_tables WHERE title=:t OR table_name=:tn"
+                ),
+                {"t": t, "tn": table_name},
+            ).scalar()
             if exists and int(exists) > 0:
                 return False, "Таблица с таким названием уже существует."
             conn.execute(text(ddl))
             conn.execute(
-                text("INSERT INTO custom_tables (title, table_name, fields_json) VALUES (:t, :tn, :fj)"),
-                {"t": t, "tn": table_name, "fj": json.dumps(fields, ensure_ascii=False)},
+                text(
+                    "INSERT INTO custom_tables (title, table_name, fields_json) VALUES (:t, :tn, :fj)"
+                ),
+                {
+                    "t": t,
+                    "tn": table_name,
+                    "fj": json.dumps(fields, ensure_ascii=False),
+                },
             )
             applies_scope = f"custom:{table_name}"
             for f in fields:
@@ -134,7 +144,11 @@ def create_custom_table(title: str, field_names: list[str]) -> tuple[bool, str]:
                         "INSERT INTO template_fields (display_name, placeholder, applies_to) "
                         "VALUES (:name, :ph, :scope)"
                     ),
-                    {"name": str(f["name"]), "ph": str(f["placeholder"]), "scope": applies_scope},
+                    {
+                        "name": str(f["name"]),
+                        "ph": str(f["placeholder"]),
+                        "scope": applies_scope,
+                    },
                 )
         return True, "Таблица создана."
     except Exception as e:
@@ -144,14 +158,25 @@ def create_custom_table(title: str, field_names: list[str]) -> tuple[bool, str]:
 def list_custom_tables() -> list[tuple[int, str, str, list[dict]]]:
     _ensure_meta_table()
     with _db.engine.begin() as conn:
-        rows = conn.execute(text("SELECT id, title, table_name, fields_json FROM custom_tables ORDER BY title")).all()
+        rows = conn.execute(
+            text(
+                "SELECT id, title, table_name, fields_json FROM custom_tables ORDER BY title"
+            )
+        ).all()
     out = []
     for rid, title, table_name, fields_json in rows:
         try:
             fields = json.loads(fields_json) if fields_json else []
         except Exception:
             fields = []
-        out.append((int(rid), str(title), str(table_name), fields if isinstance(fields, list) else []))
+        out.append(
+            (
+                int(rid),
+                str(title),
+                str(table_name),
+                fields if isinstance(fields, list) else [],
+            )
+        )
     return out
 
 
@@ -172,7 +197,11 @@ def delete_custom_table(table_id: int) -> tuple[bool, str]:
             try:
                 parsed_fields = json.loads(raw_fields) if raw_fields else []
                 if isinstance(parsed_fields, list):
-                    placeholders = [str(f.get("placeholder")) for f in parsed_fields if isinstance(f, dict) and f.get("placeholder")]
+                    placeholders = [
+                        str(f.get("placeholder"))
+                        for f in parsed_fields
+                        if isinstance(f, dict) and f.get("placeholder")
+                    ]
             except Exception:
                 placeholders = []
             conn.execute(
@@ -182,8 +211,11 @@ def delete_custom_table(table_id: int) -> tuple[bool, str]:
                 ),
                 {"scope": applies_scope},
             )
-            conn.execute(text("DELETE FROM template_fields WHERE applies_to=:scope"), {"scope": applies_scope})
-            # Если есть сохранённые метки шаблонов по этому scope/placeholder, удаляем и их.
+            conn.execute(
+                text("DELETE FROM template_fields WHERE applies_to=:scope"),
+                {"scope": applies_scope},
+            )
+
             conn.execute(
                 text(
                     "DELETE FROM template_tag_values "
@@ -191,7 +223,10 @@ def delete_custom_table(table_id: int) -> tuple[bool, str]:
                 ),
                 {"scope": applies_scope},
             )
-            conn.execute(text("DELETE FROM template_tags WHERE applies_to=:scope"), {"scope": applies_scope})
+            conn.execute(
+                text("DELETE FROM template_tags WHERE applies_to=:scope"),
+                {"scope": applies_scope},
+            )
             if placeholders:
                 ph_params = {f"ph{i}": ph for i, ph in enumerate(placeholders)}
                 in_sql = ", ".join(f":ph{i}" for i in range(len(placeholders)))
@@ -202,9 +237,14 @@ def delete_custom_table(table_id: int) -> tuple[bool, str]:
                     ),
                     ph_params,
                 )
-                conn.execute(text(f"DELETE FROM template_tags WHERE placeholder IN ({in_sql})"), ph_params)
+                conn.execute(
+                    text(f"DELETE FROM template_tags WHERE placeholder IN ({in_sql})"),
+                    ph_params,
+                )
             conn.execute(text(f'DROP TABLE IF EXISTS "{table_name}"'))
-            conn.execute(text("DELETE FROM custom_tables WHERE id=:id"), {"id": int(table_id)})
+            conn.execute(
+                text("DELETE FROM custom_tables WHERE id=:id"), {"id": int(table_id)}
+            )
         return True, "Таблица удалена."
     except Exception as e:
         return False, str(e)
@@ -212,9 +252,11 @@ def delete_custom_table(table_id: int) -> tuple[bool, str]:
 
 def list_rows(table_name: str, fields: list[dict]) -> list[tuple]:
     cols = [f.get("column") for f in fields if f.get("column")]
-    select_cols = ", ".join(['id', *[f'"{c}"' for c in cols]])
+    select_cols = ", ".join(["id", *[f'"{c}"' for c in cols]])
     with _db.engine.begin() as conn:
-        rows = conn.execute(text(f'SELECT {select_cols} FROM "{table_name}" ORDER BY id')).all()
+        rows = conn.execute(
+            text(f'SELECT {select_cols} FROM "{table_name}" ORDER BY id')
+        ).all()
     return [tuple(r) for r in rows]
 
 
@@ -226,13 +268,18 @@ def insert_row(table_name: str, values: dict[str, str]) -> tuple[bool, str]:
     val_sql = ", ".join(f":{c}" for c in cols)
     try:
         with _db.engine.begin() as conn:
-            conn.execute(text(f'INSERT INTO "{table_name}" ({col_sql}) VALUES ({val_sql})'), values)
+            conn.execute(
+                text(f'INSERT INTO "{table_name}" ({col_sql}) VALUES ({val_sql})'),
+                values,
+            )
         return True, "Строка добавлена."
     except Exception as e:
         return False, str(e)
 
 
-def update_row(table_name: str, row_id: int, values: dict[str, str]) -> tuple[bool, str]:
+def update_row(
+    table_name: str, row_id: int, values: dict[str, str]
+) -> tuple[bool, str]:
     cols = [c for c in values.keys()]
     if not cols:
         return False, "Нет данных для обновления."
@@ -241,7 +288,9 @@ def update_row(table_name: str, row_id: int, values: dict[str, str]) -> tuple[bo
     payload["id"] = int(row_id)
     try:
         with _db.engine.begin() as conn:
-            conn.execute(text(f'UPDATE "{table_name}" SET {set_sql} WHERE id=:id'), payload)
+            conn.execute(
+                text(f'UPDATE "{table_name}" SET {set_sql} WHERE id=:id'), payload
+            )
         return True, "Строка обновлена."
     except Exception as e:
         return False, str(e)
@@ -250,17 +299,17 @@ def update_row(table_name: str, row_id: int, values: dict[str, str]) -> tuple[bo
 def delete_row(table_name: str, row_id: int) -> tuple[bool, str]:
     try:
         with _db.engine.begin() as conn:
-            conn.execute(text(f'DELETE FROM "{table_name}" WHERE id=:id'), {"id": int(row_id)})
+            conn.execute(
+                text(f'DELETE FROM "{table_name}" WHERE id=:id'), {"id": int(row_id)}
+            )
         return True, "Строка удалена."
     except Exception as e:
         return False, str(e)
 
 
-def add_field_to_custom_table(scope: str, display_name: str) -> tuple[bool, str, str | None]:
-    """
-    Добавляет колонку в пользовательскую таблицу и регистрирует метку в template_fields.
-    Возвращает (ok, msg, placeholder_or_none).
-    """
+def add_field_to_custom_table(
+    scope: str, display_name: str
+) -> tuple[bool, str, str | None]:
     _ensure_meta_table()
     scope_txt = (scope or "").strip()
     if not scope_txt.startswith("custom:"):
@@ -273,7 +322,9 @@ def add_field_to_custom_table(scope: str, display_name: str) -> tuple[bool, str,
     try:
         with _db.engine.begin() as conn:
             row = conn.execute(
-                text("SELECT id, title, fields_json FROM custom_tables WHERE table_name=:tn"),
+                text(
+                    "SELECT id, title, fields_json FROM custom_tables WHERE table_name=:tn"
+                ),
                 {"tn": table_name},
             ).first()
             if not row:
@@ -283,12 +334,23 @@ def add_field_to_custom_table(scope: str, display_name: str) -> tuple[bool, str,
             if not isinstance(fields, list):
                 fields = []
 
-            # Проверяем дубли по отображаемому имени.
-            if any(isinstance(f, dict) and str(f.get("name", "")).strip().lower() == name.lower() for f in fields):
-                return False, "Поле с таким названием уже существует в этой таблице.", None
+            if any(
+                isinstance(f, dict)
+                and str(f.get("name", "")).strip().lower() == name.lower()
+                for f in fields
+            ):
+                return (
+                    False,
+                    "Поле с таким названием уже существует в этой таблице.",
+                    None,
+                )
 
             base_col = _slug(name) or "field"
-            used_cols = {str(f.get("column")) for f in fields if isinstance(f, dict) and f.get("column")}
+            used_cols = {
+                str(f.get("column"))
+                for f in fields
+                if isinstance(f, dict) and f.get("column")
+            }
             col = base_col
             idx = 2
             while col in used_cols:

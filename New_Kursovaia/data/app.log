@@ -119,3 +119,80 @@
 2026-05-03 23:17:15,581 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
 2026-05-03 23:22:34,146 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
 2026-05-03 23:29:38,252 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 21:55:11,420 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 21:58:56,098 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:07:51,429 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:10:02,483 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:10:25,286 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:10:39,545 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:10:47,603 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:11:28,633 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:11:28,680 [INFO] Удалено дублирующих стандартных полей шаблона: 34
+2026-05-31 22:12:00,830 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:13:57,458 [INFO] Сформирован документ apartment за 0.037 c
+2026-05-31 22:17:09,893 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:18:05,353 [INFO] Сформирован документ vehicle за 0.063 c
+2026-05-31 22:19:47,001 [INFO] Используется БД backend=sqlite url=sqlite:///C:/Users/killb/PycharmProjects/New_Kursovaia/data/app.db
+2026-05-31 22:21:25,729 [INFO] Сформирован документ selected-sources за 0.048 c
+2026-05-31 22:22:56,443 [ERROR] Ошибка транзакции БД
+Traceback (most recent call last):
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.IntegrityError: UNIQUE constraint failed: contract_types.template_filename
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\killb\PycharmProjects\New_Kursovaia\app\database.py", line 145, in session_scope
+    session.commit()
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\session.py", line 2030, in commit
+    trans.commit(_to_root=True)
+  File "<string>", line 2, in commit
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\session.py", line 1311, in commit
+    self._prepare_impl()
+  File "<string>", line 2, in _prepare_impl
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\session.py", line 1286, in _prepare_impl
+    self.session.flush()
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\session.py", line 4331, in flush
+    self._flush(objects)
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\session.py", line 4466, in _flush
+    with util.safe_reraise():
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\util\langhelpers.py", line 121, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\session.py", line 4427, in _flush
+    flush_context.execute()
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\unitofwork.py", line 466, in execute
+    rec.execute(self)
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\unitofwork.py", line 642, in execute
+    util.preloaded.orm_persistence.save_obj(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\persistence.py", line 93, in save_obj
+    _emit_insert_statements(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\orm\persistence.py", line 1233, in _emit_insert_statements
+    result = connection.execute(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 1419, in execute
+    return meth(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\sql\elements.py", line 527, in _execute_on_connection
+    return connection._execute_clauseelement(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 1641, in _execute_clauseelement
+    ret = self._execute_context(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 2363, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "C:\Users\killb\AppData\Local\Programs\Python\Python310\lib\site-packages\sqlalchemy\engine\default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: contract_types.template_filename
+[SQL: INSERT INTO contract_types (title, template_filename, applies_to, custom_table_name, unknown_tags_json) VALUES (?, ?, ?, ?, ?)]
+[parameters: ('123', 'C:\\Users\\killb\\Downloads\\12.docx', 'user', None, '["user", "custom:custom_novaya"]')]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+2026-05-31 22:24:54,744 [INFO] Сформирован документ selected-sources за 0.019 c

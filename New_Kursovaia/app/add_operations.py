@@ -1,10 +1,14 @@
-# add_operations.py — добавление записей через ORM
 from __future__ import annotations
 
 from .database import session_scope
 from .models import RealEstate, User, Vehicle
 from sqlalchemy.exc import IntegrityError
-from .validation import clean_optional, clean_text, validate_date_or_empty, validate_phone_or_empty
+from .validation import (
+    clean_optional,
+    clean_text,
+    validate_date_or_empty,
+    validate_phone_or_empty,
+)
 
 
 def _optional_int(value) -> int | None:
@@ -47,7 +51,9 @@ def add_user(
                     birth_date=clean_optional(birth_date, max_len=32),
                     passport_series=clean_optional(passport_series, max_len=16),
                     passport_number=clean_optional(passport_number, max_len=32),
-                    passport_issued_date=clean_optional(passport_issued_date, max_len=32),
+                    passport_issued_date=clean_optional(
+                        passport_issued_date, max_len=32
+                    ),
                     passport_issued_by=clean_optional(passport_issued_by, max_len=255),
                     address=clean_optional(address, max_len=2000),
                     phone=clean_optional(phone, max_len=64),
@@ -82,7 +88,10 @@ def add_apartment(
         if sid is None:
             return False, "Укажите корректный ID продавца (пользователь из базы)."
         bid = _optional_int(buyer_id)
-        for value, label in ((registry_date, "Дата регистрации"), (extract_date, "Дата выписки")):
+        for value, label in (
+            (registry_date, "Дата регистрации"),
+            (extract_date, "Дата выписки"),
+        ):
             ok, msg = validate_date_or_empty(value, label)
             if not ok:
                 return False, msg
@@ -107,7 +116,10 @@ def add_apartment(
             )
         return True, "Недвижимость успешно добавлена."
     except IntegrityError as e:
-        return False, "ID продавца или покупателя не найден в таблице пользователей. Проверьте внешние ключи."
+        return (
+            False,
+            "ID продавца или покупателя не найден в таблице пользователей. Проверьте внешние ключи.",
+        )
     except Exception as e:
         return False, f"Ошибка: {e}"
 
@@ -164,7 +176,10 @@ def add_vehicle(
             )
         return True, "Автомобиль успешно добавлен."
     except IntegrityError:
-        return False, "ID продавца или покупателя не найден в таблице пользователей. Проверьте внешние ключи."
+        return (
+            False,
+            "ID продавца или покупателя не найден в таблице пользователей. Проверьте внешние ключи.",
+        )
     except Exception as e:
         return False, f"Ошибка: {e}"
 
@@ -260,8 +275,12 @@ def update_user(user_id: int, **data):
             u.birth_date = clean_optional(data.get("birth_date"), max_len=32)
             u.passport_series = clean_optional(data.get("passport_series"), max_len=16)
             u.passport_number = clean_optional(data.get("passport_number"), max_len=32)
-            u.passport_issued_date = clean_optional(data.get("passport_issued_date"), max_len=32)
-            u.passport_issued_by = clean_optional(data.get("passport_issued_by"), max_len=255)
+            u.passport_issued_date = clean_optional(
+                data.get("passport_issued_date"), max_len=32
+            )
+            u.passport_issued_by = clean_optional(
+                data.get("passport_issued_by"), max_len=255
+            )
             u.address = clean_optional(data.get("address"), max_len=2000)
             u.phone = clean_optional(data.get("phone"), max_len=64)
             u.place_of_birth = clean_optional(data.get("place_of_birth"), max_len=255)
@@ -276,7 +295,10 @@ def update_apartment(apartment_id: int, **data):
         if sid is None:
             return False, "Укажите корректный ID продавца."
         bid = _optional_int(data.get("buyer_id"))
-        for value, label in ((data.get("registry_date"), "Дата регистрации"), (data.get("extract_date"), "Дата выписки")):
+        for value, label in (
+            (data.get("registry_date"), "Дата регистрации"),
+            (data.get("extract_date"), "Дата выписки"),
+        ):
             ok, msg = validate_date_or_empty(value, label)
             if not ok:
                 return False, msg
@@ -290,14 +312,18 @@ def update_apartment(apartment_id: int, **data):
             a.rooms = clean_optional(data.get("rooms"), max_len=32)
             a.floor = clean_optional(data.get("floor"), max_len=32)
             a.total_floors = clean_optional(data.get("total_floors"), max_len=32)
-            a.cadastral_number = clean_optional(data.get("cadastral_number"), max_len=64)
+            a.cadastral_number = clean_optional(
+                data.get("cadastral_number"), max_len=64
+            )
             a.price = clean_optional(data.get("price"), max_len=64)
             a.seller_id = sid
             a.buyer_id = bid
             a.registry_date = clean_optional(data.get("registry_date"), max_len=32)
             a.extract_date = clean_optional(data.get("extract_date"), max_len=32)
             a.extract_number = clean_optional(data.get("extract_number"), max_len=64)
-            a.ownership_document = clean_optional(data.get("ownership_doc"), max_len=2000)
+            a.ownership_document = clean_optional(
+                data.get("ownership_doc"), max_len=2000
+            )
         return True, "Объект недвижимости обновлён."
     except IntegrityError:
         return False, "ID продавца или покупателя не найден в таблице пользователей."
@@ -330,10 +356,14 @@ def update_vehicle(vehicle_id: int, **data):
             v.buyer_id = bid
             v.passport_series = clean_optional(data.get("passport_series"), max_len=32)
             v.passport_number = clean_optional(data.get("passport_number"), max_len=32)
-            v.passport_issued_by = clean_optional(data.get("passport_issued_by"), max_len=255)
+            v.passport_issued_by = clean_optional(
+                data.get("passport_issued_by"), max_len=255
+            )
             v.registration_series = clean_optional(data.get("reg_series"), max_len=32)
             v.registration_number = clean_optional(data.get("reg_num"), max_len=32)
-            v.registration_issued_by = clean_optional(data.get("reg_issued_by"), max_len=255)
+            v.registration_issued_by = clean_optional(
+                data.get("reg_issued_by"), max_len=255
+            )
         return True, "Автомобиль обновлён."
     except IntegrityError:
         return False, "ID продавца или покупателя не найден в таблице пользователей."

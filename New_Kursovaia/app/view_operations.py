@@ -1,4 +1,3 @@
-# view_operations.py — выборки для интерфейса
 from sqlalchemy import select
 
 from .database import session_scope
@@ -13,7 +12,9 @@ def get_all_users():
 
 def get_all_apartments():
     with session_scope() as s:
-        rows = s.execute(select(RealEstate.id, RealEstate.address, RealEstate.price)).all()
+        rows = s.execute(
+            select(RealEstate.id, RealEstate.address, RealEstate.price)
+        ).all()
     return [tuple(r) for r in rows]
 
 

@@ -1,4 +1,3 @@
-# document_generator.py — заполнение шаблонов Word данными из БД
 import os
 import re
 import tempfile
@@ -18,7 +17,6 @@ from .docx_text_ops import (
     replace_each_key_once_in_paragraph,
 )
 
-# Метки в фигурных скобках: латиница, кириллица, цифры, подчёркивание (без перевода строки внутри)
 _PLACEHOLDER_RE = re.compile(r"\{[^}\r\n]+\}")
 
 
@@ -27,7 +25,6 @@ def _merge_custom_fields(replacements: dict, *entity_pairs: tuple[str, int]) -> 
 
 
 def _add_aliases(replacements: dict, aliases: dict[str, str]) -> None:
-    """Добавляет алиасы меток нового формата, если исходная метка уже есть."""
     for old_tag, new_tag in aliases.items():
         if old_tag in replacements:
             replacements[new_tag] = replacements[old_tag]
@@ -39,11 +36,6 @@ def _replace_in_document(doc: Document, replacements: dict) -> None:
 
 
 def _replace_once_in_document(doc: Document, replacements: dict) -> None:
-    """
-    Для каждой метки заменяет только первое найденное вхождение в документе.
-    Нужно для сценария, когда один и тот же плейсхолдер используется
-    несколько раз и должен заполняться разными сущностями по очереди.
-    """
     if not replacements:
         return
     done = {k: False for k in replacements.keys()}
@@ -79,7 +71,9 @@ def _save_atomic(doc: Document, output_path: str) -> None:
                 pass
 
 
-def fill_re_apartment_template(buyer_id, seller_id, apartment_id, template_path, output_path):
+def fill_re_apartment_template(
+    buyer_id, seller_id, apartment_id, template_path, output_path
+):
     started = time.perf_counter()
     buyer = get_user_data(buyer_id)
     seller = get_user_data(seller_id)
@@ -177,7 +171,9 @@ def fill_re_apartment_template(buyer_id, seller_id, apartment_id, template_path,
     _replace_in_document(doc, replacements)
     _validate_no_unresolved_placeholders(doc)
     _save_atomic(doc, output_path)
-    logger.info("Сформирован документ apartment за %.3f c", time.perf_counter() - started)
+    logger.info(
+        "Сформирован документ apartment за %.3f c", time.perf_counter() - started
+    )
 
 
 def fill_vehicle_template(buyer_id, seller_id, vehicle_id, template_path, output_path):
@@ -269,7 +265,6 @@ def fill_custom_template(
     template_path: str,
     output_path: str,
 ):
-    """Генерация произвольного договора по одной записи (пользователь/недвижимость/авто)."""
     started = time.perf_counter()
     entity_id = int(entity_id)
     if applies_to == APPLIES_USER:
@@ -285,7 +280,9 @@ def fill_custom_template(
         raise ValueError("Некорректный тип сущности для генерации.")
 
     if not entity:
-        raise ValueError(f"Выбранная запись ({entity_label}, ID={entity_id}) не найдена в базе.")
+        raise ValueError(
+            f"Выбранная запись ({entity_label}, ID={entity_id}) не найдена в базе."
+        )
 
     doc = Document(template_path)
     replacements = {"{Date}": get_current_date()}
@@ -294,11 +291,14 @@ def fill_custom_template(
     _replace_in_document(doc, replacements)
     _validate_no_unresolved_placeholders(doc)
     _save_atomic(doc, output_path)
-    logger.info("Сформирован документ custom[%s] за %.3f c", applies_to, time.perf_counter() - started)
+    logger.info(
+        "Сформирован документ custom[%s] за %.3f c",
+        applies_to,
+        time.perf_counter() - started,
+    )
 
 
 def detect_scope_for_entity_id(entity_id: int) -> str:
-    """Автоопределение области по существованию ID в таблицах."""
     eid = int(entity_id)
     matches: list[str] = []
     if get_user_data(eid):
@@ -311,7 +311,9 @@ def detect_scope_for_entity_id(entity_id: int) -> str:
     if len(matches) == 1:
         return matches[0]
     if len(matches) == 0:
-        raise ValueError(f"ID={eid} не найден ни в пользователях, ни в недвижимости, ни в автомобилях.")
+        raise ValueError(
+            f"ID={eid} не найден ни в пользователях, ни в недвижимости, ни в автомобилях."
+        )
     raise ValueError(
         f"ID={eid} найден сразу в нескольких типах записей ({', '.join(matches)}). "
         "Используйте кнопку конкретного договора, где тип фиксирован."
@@ -323,20 +325,19 @@ def fill_template_for_sources(
     template_path: str,
     output_path: str,
 ):
-    """
-    Заполняет произвольный шаблон по выбранным источникам данных.
-    source_pairs: список (applies_to, entity_id), где applies_to может быть:
-      - user / real_estate / vehicle
-      - custom:<table_name>
-    """
     started = time.perf_counter()
     if not source_pairs:
         raise ValueError("Выберите хотя бы одну таблицу и укажите ID записи.")
 
-    custom_tables = {table_name: fields for _tid, _title, table_name, fields in list_custom_tables()}
+    custom_tables = {
+        table_name: fields for _tid, _title, table_name, fields in list_custom_tables()
+    }
     doc = Document(template_path)
-    # Дата заполняется глобально во всех вхождениях сразу.
-    date_replacements: dict[str, str] = {"{Date}": get_current_date(), "{Ext_Common_Date}": get_current_date()}
+
+    date_replacements: dict[str, str] = {
+        "{Date}": get_current_date(),
+        "{Ext_Common_Date}": get_current_date(),
+    }
     _replace_in_document(doc, date_replacements)
 
     for applies_to, entity_id in source_pairs:
@@ -373,7 +374,9 @@ def fill_template_for_sources(
                     match_row = row
                     break
             if match_row is None:
-                raise ValueError(f"В таблице '{table_name}' запись с ID={eid} не найдена.")
+                raise ValueError(
+                    f"В таблице '{table_name}' запись с ID={eid} не найдена."
+                )
             for idx, f in enumerate(fields):
                 ph = str(f.get("placeholder") or "")
                 if not ph:
@@ -387,4 +390,6 @@ def fill_template_for_sources(
 
     _validate_no_unresolved_placeholders(doc)
     _save_atomic(doc, output_path)
-    logger.info("Сформирован документ selected-sources за %.3f c", time.perf_counter() - started)
+    logger.info(
+        "Сформирован документ selected-sources за %.3f c", time.perf_counter() - started
+    )

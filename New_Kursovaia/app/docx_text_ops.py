@@ -1,4 +1,3 @@
-# docx_text_ops.py — замена текста в DOCX с учётом разбиения меток по run'ам
 from __future__ import annotations
 
 from typing import Any, Iterable
@@ -11,9 +10,6 @@ def _paragraph_full_text(paragraph: Paragraph) -> str:
 
 
 def replace_first_in_paragraph(paragraph: Paragraph, key: str, value: str) -> bool:
-    """
-    Заменяет первое вхождение key в абзаце, даже если метка разбита на несколько run.
-    """
     if not key:
         return False
     runs = list(paragraph.runs)
@@ -54,7 +50,9 @@ def replace_first_in_paragraph(paragraph: Paragraph, key: str, value: str) -> bo
     return True
 
 
-def replace_all_keys_in_paragraph(paragraph: Paragraph, mapping: dict[str, str]) -> None:
+def replace_all_keys_in_paragraph(
+    paragraph: Paragraph, mapping: dict[str, str]
+) -> None:
     keys = sorted(mapping.keys(), key=len, reverse=True)
     changed = True
     while changed:
@@ -68,8 +66,9 @@ def replace_all_keys_in_paragraph(paragraph: Paragraph, mapping: dict[str, str])
                 break
 
 
-def replace_each_key_once_in_paragraph(paragraph: Paragraph, mapping: dict[str, str], done: dict[str, bool]) -> bool:
-    """Для каждого ещё не обработанного ключа — не более одной замены в этом абзаце за проход."""
+def replace_each_key_once_in_paragraph(
+    paragraph: Paragraph, mapping: dict[str, str], done: dict[str, bool]
+) -> bool:
     keys = sorted((k for k in mapping if not done.get(k)), key=len, reverse=True)
     changed = False
     for key in keys:
@@ -93,7 +92,10 @@ def iter_body_paragraphs(doc: Any) -> Iterable[Paragraph]:
 
 def iter_header_footer_paragraphs(doc: Any) -> Iterable[Paragraph]:
     for section in doc.sections:
-        for part in (getattr(section, "header", None), getattr(section, "footer", None)):
+        for part in (
+            getattr(section, "header", None),
+            getattr(section, "footer", None),
+        ):
             if part is None:
                 continue
             try:

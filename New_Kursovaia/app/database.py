@@ -1,4 +1,3 @@
-# database.py — подключение к СУБД, сессии, создание схемы
 from __future__ import annotations
 
 import logging
@@ -40,7 +39,6 @@ def _default_sqlite_url() -> str:
 
 
 def embedded_sqlite_url() -> str:
-    """URL встроенной локальной SQLite (data/app.db)."""
     return _default_sqlite_url()
 
 
@@ -66,7 +64,9 @@ def _mask_database_url(url: str) -> str:
             if p.port:
                 host = f"{host}:{p.port}"
             netloc = f"{user}:***@{host}" if user else f"***@{host}"
-            return urlunparse((p.scheme, netloc, p.path or "", p.params, p.query, p.fragment))
+            return urlunparse(
+                (p.scheme, netloc, p.path or "", p.params, p.query, p.fragment)
+            )
     except Exception:
         pass
     return url
@@ -108,15 +108,15 @@ def _create_engine_instance(url: str) -> Engine:
 
 
 engine: Engine = _create_engine_instance(_resolve_database_url())
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
-logger.info("Используется БД backend=%s url=%s", database_backend(), safe_database_url())
+SessionLocal = sessionmaker(
+    bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+)
+logger.info(
+    "Используется БД backend=%s url=%s", database_backend(), safe_database_url()
+)
 
 
 def reload_database(url: str | None = None) -> None:
-    """
-    Пересоздаёт engine и SessionLocal.
-    Если url is None — URL берётся из настроек (или локальный SQLite по умолчанию).
-    """
     global engine, SessionLocal
     if url is not None:
         target = url.strip()
@@ -129,8 +129,12 @@ def reload_database(url: str | None = None) -> None:
     except Exception:
         logger.exception("Ошибка при dispose старого engine")
     engine = _create_engine_instance(target)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
-    logger.info("Переподключение БД backend=%s url=%s", database_backend(), safe_database_url())
+    SessionLocal = sessionmaker(
+        bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+    )
+    logger.info(
+        "Переподключение БД backend=%s url=%s", database_backend(), safe_database_url()
+    )
 
 
 @contextmanager
@@ -148,11 +152,15 @@ def session_scope() -> Session:
 
 
 def init_db() -> None:
-    """Создаёт таблицы; при пустых users заполняет демо-данными."""
     from .models import Base, RealEstate, User, Vehicle
 
     Base.metadata.create_all(bind=engine)
     _ensure_schema_evolution()
+    from .template_field_operations import prune_redundant_template_fields
+
+    n_pruned = prune_redundant_template_fields()
+    if n_pruned:
+        logger.info("Удалено дублирующих стандартных полей шаблона: %s", n_pruned)
     with session_scope() as s:
         n = s.scalar(select(func.count()).select_from(User))
         if n == 0:
@@ -160,7 +168,6 @@ def init_db() -> None:
 
 
 def test_database_connection(url: str) -> tuple[bool, str]:
-    """Проверяет доступность БД по URL (без смены текущего подключения приложения)."""
     test_eng = _create_engine_instance(url.strip())
     try:
         with test_eng.connect() as conn:
@@ -173,14 +180,15 @@ def test_database_connection(url: str) -> tuple[bool, str]:
 
 
 def _ensure_schema_evolution() -> None:
-    """Лёгкие миграции без Alembic для уже существующей БД."""
     insp = inspect(engine)
     if "contract_types" not in insp.get_table_names():
         return
     cols = {c["name"] for c in insp.get_columns("contract_types")}
     stmts: list[str] = []
     if "custom_table_name" not in cols:
-        stmts.append("ALTER TABLE contract_types ADD COLUMN custom_table_name VARCHAR(128)")
+        stmts.append(
+            "ALTER TABLE contract_types ADD COLUMN custom_table_name VARCHAR(128)"
+        )
     if "unknown_tags_json" not in cols:
         stmts.append("ALTER TABLE contract_types ADD COLUMN unknown_tags_json TEXT")
     if not stmts:
@@ -193,31 +201,28 @@ def _ensure_schema_evolution() -> None:
 
 def _migrate_legacy_template_fields(conn, insp) -> None:
     tables = set(insp.get_table_names())
-    if not {"template_fields", "template_field_values", "template_tags", "template_tag_values"}.issubset(tables):
+    if not {
+        "template_fields",
+        "template_field_values",
+        "template_tags",
+        "template_tag_values",
+    }.issubset(tables):
         return
     cnt_new = conn.execute(text("SELECT COUNT(*) FROM template_tags")).scalar() or 0
     if int(cnt_new) > 0:
         return
-    conn.execute(
-        text(
-            """
+    conn.execute(text("""
             INSERT INTO template_tags (template_name, display_name, placeholder, applies_to)
             SELECT '__global__', display_name, placeholder, applies_to
             FROM template_fields
-            """
-        )
-    )
-    conn.execute(
-        text(
-            """
+            """))
+    conn.execute(text("""
             INSERT INTO template_tag_values (tag_id, entity_id, value)
             SELECT tt.id, tfv.entity_id, tfv.value
             FROM template_field_values tfv
             JOIN template_fields tf ON tf.id = tfv.field_id
             JOIN template_tags tt ON tt.template_name='__global__' AND tt.placeholder=tf.placeholder
-            """
-        )
-    )
+            """))
 
 
 def _seed_initial_data(s: Session) -> None:

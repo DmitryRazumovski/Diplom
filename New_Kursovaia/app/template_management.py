@@ -8,7 +8,6 @@ from docx import Document
 
 from .template_paths import template_dir
 
-
 _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -19,7 +18,9 @@ def _normalize_template_name(name: str) -> str:
     if not raw.lower().endswith(".docx"):
         raw += ".docx"
     if not _SAFE_NAME_RE.fullmatch(raw):
-        raise ValueError("Имя файла может содержать только латиницу, цифры, '.', '_' и '-'.")
+        raise ValueError(
+            "Имя файла может содержать только латиницу, цифры, '.', '_' и '-'."
+        )
     return raw
 
 
@@ -36,7 +37,9 @@ def create_empty_template(name: str) -> Path:
 
 def list_templates() -> list[str]:
     d = template_dir()
-    return sorted(p.name for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".docx")
+    return sorted(
+        p.name for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".docx"
+    )
 
 
 def import_template(src_path: str, target_name: str | None = None) -> Path:
@@ -45,7 +48,11 @@ def import_template(src_path: str, target_name: str | None = None) -> Path:
         raise FileNotFoundError("Выбранный файл не найден.")
     if src.suffix.lower() != ".docx":
         raise ValueError("Импортируется только формат .docx.")
-    final_name = _normalize_template_name(target_name) if target_name else _normalize_template_name(src.name)
+    final_name = (
+        _normalize_template_name(target_name)
+        if target_name
+        else _normalize_template_name(src.name)
+    )
     dst = template_dir() / final_name
     if dst.exists():
         raise FileExistsError("Файл с таким именем уже есть в папке template.")

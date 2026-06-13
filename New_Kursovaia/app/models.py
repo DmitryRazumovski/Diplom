@@ -1,4 +1,3 @@
-# models.py — ORM-слой (SQLAlchemy 2)
 from __future__ import annotations
 
 from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
@@ -9,14 +8,12 @@ class Base(DeclarativeBase):
     pass
 
 
-# Область применения доп. поля (куда пишутся значения)
 APPLIES_USER = "user"
 APPLIES_REAL_ESTATE = "real_estate"
 APPLIES_VEHICLE = "vehicle"
 
 
 class TemplateField(Base):
-    """Описание доп. плейсхолдера для Word (метка хранится в БД)."""
 
     __tablename__ = "template_fields"
 
@@ -27,22 +24,28 @@ class TemplateField(Base):
 
 
 class TemplateFieldValue(Base):
-    """Значение доп. поля для конкретной записи (пользователь / квартира / авто)."""
 
     __tablename__ = "template_field_values"
-    __table_args__ = (UniqueConstraint("field_id", "entity_id", name="uq_template_field_entity"),)
+    __table_args__ = (
+        UniqueConstraint("field_id", "entity_id", name="uq_template_field_entity"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    field_id: Mapped[int] = mapped_column(ForeignKey("template_fields.id", ondelete="CASCADE"), nullable=False)
+    field_id: Mapped[int] = mapped_column(
+        ForeignKey("template_fields.id", ondelete="CASCADE"), nullable=False
+    )
     entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
     value: Mapped[str | None] = mapped_column(Text())
 
 
 class TemplateTag(Base):
-    """Метка конкретного шаблона документа."""
 
     __tablename__ = "template_tags"
-    __table_args__ = (UniqueConstraint("template_name", "placeholder", name="uq_template_tag_name_placeholder"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "template_name", "placeholder", name="uq_template_tag_name_placeholder"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     template_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -52,25 +55,29 @@ class TemplateTag(Base):
 
 
 class TemplateTagValue(Base):
-    """Значение метки шаблона для конкретной записи сущности."""
 
     __tablename__ = "template_tag_values"
-    __table_args__ = (UniqueConstraint("tag_id", "entity_id", name="uq_template_tag_entity"),)
+    __table_args__ = (
+        UniqueConstraint("tag_id", "entity_id", name="uq_template_tag_entity"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    tag_id: Mapped[int] = mapped_column(ForeignKey("template_tags.id", ondelete="CASCADE"), nullable=False)
+    tag_id: Mapped[int] = mapped_column(
+        ForeignKey("template_tags.id", ondelete="CASCADE"), nullable=False
+    )
     entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
     value: Mapped[str | None] = mapped_column(Text())
 
 
 class ContractType(Base):
-    """Пользовательский тип договора для отдельной кнопки в UI."""
 
     __tablename__ = "contract_types"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
-    template_filename: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    template_filename: Mapped[str] = mapped_column(
+        String(255), nullable=False, unique=True
+    )
     applies_to: Mapped[str] = mapped_column(String(32), nullable=False)
     custom_table_name: Mapped[str | None] = mapped_column(String(128))
     unknown_tags_json: Mapped[str | None] = mapped_column(Text())
@@ -116,8 +123,12 @@ class RealEstate(Base):
     total_floors: Mapped[str | None] = mapped_column(String(32))
     cadastral_number: Mapped[str | None] = mapped_column(String(64))
     price: Mapped[str | None] = mapped_column(String(64))
-    seller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
-    buyer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    seller_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    buyer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     registry_date: Mapped[str | None] = mapped_column(String(32))
     extract_date: Mapped[str | None] = mapped_column(String(32))
     extract_number: Mapped[str | None] = mapped_column(String(64))
@@ -157,8 +168,12 @@ class Vehicle(Base):
     body: Mapped[str | None] = mapped_column(String(64))
     color: Mapped[str | None] = mapped_column(String(64))
     price: Mapped[str | None] = mapped_column(String(64))
-    seller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
-    buyer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    seller_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    buyer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     passport_series: Mapped[str | None] = mapped_column(String(32))
     passport_number: Mapped[str | None] = mapped_column(String(32))
     passport_issued_by: Mapped[str | None] = mapped_column(String(255))

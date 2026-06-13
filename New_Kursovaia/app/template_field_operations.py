@@ -13,6 +13,7 @@ from .models import (
     TemplateField,
     TemplateFieldValue,
 )
+from .builtin_tags import is_reserved_entity_field
 from .custom_table_operations import add_field_to_custom_table
 
 APPLIES_LABELS = {
@@ -26,7 +27,6 @@ APPLIES_PLACEHOLDER_PREFIX = {
     APPLIES_REAL_ESTATE: "RealEstate",
     APPLIES_VEHICLE: "Vehicle",
 }
-
 
 _RU_TO_LAT = {
     "а": "a",
@@ -96,7 +96,11 @@ def _allocate_placeholder(session, display_name: str, applies_to: str) -> str:
     for n in range(0, 500):
         inner = (base if n == 0 else f"{base}_{n}")[:44]
         ph = "{" + f"Ext_{scope_prefix}_{inner}" + "}"
-        cnt = session.scalar(select(func.count()).select_from(TemplateField).where(TemplateField.placeholder == ph))
+        cnt = session.scalar(
+            select(func.count())
+            .select_from(TemplateField)
+            .where(TemplateField.placeholder == ph)
+        )
         if not cnt:
             return ph
     raise RuntimeError("Не удалось сформировать уникальную метку.")
@@ -120,7 +124,15 @@ def add_template_field(display_name: str, applies_to: str) -> tuple[bool, str]:
     try:
         with session_scope() as s:
             ph = _allocate_placeholder(s, name, applies_to)
-            s.add(TemplateField(display_name=name, placeholder=ph, applies_to=applies_to))
+            if is_reserved_entity_field(applies_to, ph):
+                return (
+                    False,
+                    "Такое поле уже входит в стандартную карточку записи "
+                    "(ФИО, адрес, паспорт и т.п.) и отдельно не добавляется.",
+                )
+            s.add(
+                TemplateField(display_name=name, placeholder=ph, applies_to=applies_to)
+            )
         return True, f"Поле добавлено. Метка для шаблона: {ph}"
     except Exception as e:
         return False, str(e)
@@ -138,22 +150,48 @@ def delete_template_field(field_id: int) -> tuple[bool, str]:
         return False, str(e)
 
 
+def prune_redundant_template_fields() -> int:
+    removed = 0
+    with session_scope() as s:
+        rows = s.scalars(select(TemplateField)).all()
+        for field in rows:
+            if is_reserved_entity_field(field.applies_to, field.placeholder):
+                s.delete(field)
+                removed += 1
+    return removed
+
+
 def get_editor_rows(applies_to: str, entity_id: int) -> list[tuple[int, str, str, str]]:
     with session_scope() as s:
-        fields = s.scalars(select(TemplateField).where(TemplateField.applies_to == applies_to).order_by(TemplateField.id)).all()
+        fields = s.scalars(
+            select(TemplateField)
+            .where(TemplateField.applies_to == applies_to)
+            .order_by(TemplateField.id)
+        ).all()
         out: list[tuple[int, str, str, str]] = []
         for f in fields:
+            if is_reserved_entity_field(applies_to, f.placeholder):
+                continue
             val = s.scalar(
                 select(TemplateFieldValue).where(
                     TemplateFieldValue.field_id == f.id,
                     TemplateFieldValue.entity_id == int(entity_id),
                 )
             )
-            out.append((f.id, f.display_name, f.placeholder, val.value if val and val.value else ""))
+            out.append(
+                (
+                    f.id,
+                    f.display_name,
+                    f.placeholder,
+                    val.value if val and val.value else "",
+                )
+            )
     return out
 
 
-def save_entity_field_values(entity_id: int, field_values: list[tuple[int, str]]) -> tuple[bool, str]:
+def save_entity_field_values(
+    entity_id: int, field_values: list[tuple[int, str]]
+) -> tuple[bool, str]:
     try:
         with session_scope() as s:
             for field_id, raw in field_values:
@@ -167,7 +205,13 @@ def save_entity_field_values(entity_id: int, field_values: list[tuple[int, str]]
                 if existing:
                     existing.value = text or None
                 else:
-                    s.add(TemplateFieldValue(field_id=int(field_id), entity_id=int(entity_id), value=text or None))
+                    s.add(
+                        TemplateFieldValue(
+                            field_id=int(field_id),
+                            entity_id=int(entity_id),
+                            value=text or None,
+                        )
+                    )
         return True, "Сохранено."
     except Exception as e:
         return False, str(e)
@@ -179,8 +223,13 @@ def custom_replacements_for(entity_pairs: list[tuple[str, int]]) -> dict[str, st
         for applies_to, eid in entity_pairs:
             rows = s.execute(
                 select(TemplateField.placeholder, TemplateFieldValue.value)
-                .join(TemplateFieldValue, TemplateField.id == TemplateFieldValue.field_id)
-                .where(TemplateField.applies_to == applies_to, TemplateFieldValue.entity_id == int(eid))
+                .join(
+                    TemplateFieldValue, TemplateField.id == TemplateFieldValue.field_id
+                )
+                .where(
+                    TemplateField.applies_to == applies_to,
+                    TemplateFieldValue.entity_id == int(eid),
+                )
             ).all()
             for ph, val in rows:
                 out[str(ph)] = val if val is not None else ""

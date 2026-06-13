@@ -1,9 +1,10 @@
-# helpers.py (дополненная версия)
 from docx2pdf import convert
 from datetime import datetime
 
+
 def get_current_date():
     return datetime.now().strftime("%d.%m.%Y")
+
 
 def convert_docx_to_pdf(input_path, output_path):
     try:

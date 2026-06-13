@@ -1,4 +1,3 @@
-# data_fetching.py — данные для генерации документов
 from .database import session_scope
 from .models import RealEstate, User, Vehicle
 

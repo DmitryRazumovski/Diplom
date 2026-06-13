@@ -1,11 +1,3 @@
-"""
-Проверка скорости подстановки меток в DOCX (локальный микробенчмарк).
-
-Запуск из корня проекта:
-  python scripts/benchmark_generation.py
-
-Требует установленного пакета python-docx. БД не используется.
-"""
 from __future__ import annotations
 
 import os

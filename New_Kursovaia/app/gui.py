@@ -1,4 +1,3 @@
-# gui.py
 import sys
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -35,7 +34,13 @@ from .template_paths import (
     resolve_contract_template_path,
     template_dir,
 )
-from .template_management import create_empty_template, delete_template, import_template, list_templates, rename_template
+from .template_management import (
+    create_empty_template,
+    delete_template,
+    import_template,
+    list_templates,
+    rename_template,
+)
 from .template_field_operations import (
     APPLIES_LABELS,
     add_template_field,
@@ -53,18 +58,27 @@ from .custom_table_operations import (
     list_rows as list_custom_rows,
     update_row as update_custom_row,
 )
-from .contract_type_operations import add_contract_type, delete_contract_type, list_contract_types
+from .contract_type_operations import (
+    add_contract_type,
+    delete_contract_type,
+    list_contract_types,
+)
+from .builtin_tags import list_builtin_tag_rows
 from .validation import validate_positive_int_str
 from pathlib import Path
 from urllib.parse import quote_plus
 
-from .database import embedded_sqlite_url, init_db, reload_database, test_database_connection
+from .database import (
+    embedded_sqlite_url,
+    init_db,
+    reload_database,
+    test_database_connection,
+)
 from .settings_store import get_database_url, set_database_url
 import tempfile
 import os
 import re
 
-# Палитра и шрифты (Windows: Segoe UI)
 COLORS = {
     "bg": "#eef2f7",
     "header": "#1e3a5f",
@@ -94,18 +108,26 @@ def _warn_if_pdf_needs_pymupdf(template_path: str) -> None:
         "Выбран PDF-шаблон. Подстановка меток вида {BuyerName} в тексте страницы "
         "выполняется через пакет PyMuPDF (модуль «fitz»).\n\n"
         f"Сейчас запущено из:\n{exe}\n\n"
-        f"Установите:\n  \"{exe}\" -m pip install pymupdf\n\n"
+        f'Установите:\n  "{exe}" -m pip install pymupdf\n\n'
         "В PyCharm укажите интерпретатор .venv проекта или установите pymupdf для текущего.",
     )
 
 
 def _suggestions_for_scope(scope: str) -> list[str]:
     if scope == APPLIES_USER:
-        return [f"{uid} | {name} | {phone or ''}" for uid, name, phone in get_all_users()]
+        return [
+            f"{uid} | {name} | {phone or ''}" for uid, name, phone in get_all_users()
+        ]
     if scope == APPLIES_REAL_ESTATE:
-        return [f"{rid} | {addr} | {price or ''}" for rid, addr, price in get_all_apartments()]
+        return [
+            f"{rid} | {addr} | {price or ''}"
+            for rid, addr, price in get_all_apartments()
+        ]
     if scope == APPLIES_VEHICLE:
-        return [f"{vid} | {brand} | {price or ''}" for vid, brand, price in get_all_vehicles()]
+        return [
+            f"{vid} | {brand} | {price or ''}"
+            for vid, brand, price in get_all_vehicles()
+        ]
     if scope.startswith("custom:"):
         table_name = scope.split(":", 1)[1]
         rows = [r for r in list_custom_tables() if r[2] == table_name]
@@ -139,15 +161,33 @@ def _create_id_combobox(parent, scope: str, width: int = 18):
     cb.bind("<Button-1>", _filter)
     return cb
 
+
 class MainApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Авто_Бухгалтер")
-        self.minsize(920, 640)
-        self.geometry("980x700")
+        self.minsize(1024, 720)
+        self.geometry("1280x820")
         self.configure(bg=COLORS["bg"])
         self._configure_styles()
         self._build_ui()
+        self._apply_initial_window_size()
+
+    def _apply_initial_window_size(self):
+        try:
+            if sys.platform == "win32":
+                self.state("zoomed")
+                return
+        except tk.TclError:
+            pass
+        self.update_idletasks()
+        sw = max(self.winfo_screenwidth(), 1024)
+        sh = max(self.winfo_screenheight(), 720)
+        w = min(1600, int(sw * 0.92))
+        h = min(1000, int(sh * 0.88))
+        x = max(0, (sw - w) // 2)
+        y = max(0, (sh - h) // 2 - 40)
+        self.geometry(f"{w}x{h}+{x}+{y}")
 
     def _configure_styles(self):
         self.style = ttk.Style()
@@ -159,9 +199,24 @@ class MainApp(tk.Tk):
         self.style.configure("TNotebook", background=COLORS["bg"], borderwidth=0)
         self.style.configure("TNotebook.Tab", padding=(16, 8), font=("Segoe UI", 11))
         self.style.map("TNotebook.Tab", background=[("selected", COLORS["card"])])
-        self.style.configure("Title.TLabel", font=("Segoe UI Semibold", 22), foreground=COLORS["header"], background=COLORS["bg"])
-        self.style.configure("Subtitle.TLabel", font=("Segoe UI", 11), foreground=COLORS["muted"], background=COLORS["bg"])
-        self.style.configure("Hint.TLabel", font=("Segoe UI", 9), foreground=COLORS["muted"], background=COLORS["card"])
+        self.style.configure(
+            "Title.TLabel",
+            font=("Segoe UI Semibold", 22),
+            foreground=COLORS["header"],
+            background=COLORS["bg"],
+        )
+        self.style.configure(
+            "Subtitle.TLabel",
+            font=("Segoe UI", 11),
+            foreground=COLORS["muted"],
+            background=COLORS["bg"],
+        )
+        self.style.configure(
+            "Hint.TLabel",
+            font=("Segoe UI", 9),
+            foreground=COLORS["muted"],
+            background=COLORS["card"],
+        )
         self.style.configure("TButton", font=("Segoe UI", 10), padding=(14, 8))
         self.style.configure(
             "Accent.TButton",
@@ -174,19 +229,33 @@ class MainApp(tk.Tk):
         )
         self.style.map(
             "Accent.TButton",
-            background=[("active", COLORS["accent_hover"]), ("pressed", COLORS["accent_hover"]), ("!disabled", COLORS["accent"])],
+            background=[
+                ("active", COLORS["accent_hover"]),
+                ("pressed", COLORS["accent_hover"]),
+                ("!disabled", COLORS["accent"]),
+            ],
             foreground=[("!disabled", "#ffffff")],
         )
         self.style.configure("TLabel", font=("Segoe UI", 10), background=COLORS["bg"])
-        self.style.configure("Card.TLabel", font=("Segoe UI", 10), background=COLORS["card"])
+        self.style.configure(
+            "Card.TLabel", font=("Segoe UI", 10), background=COLORS["card"]
+        )
         self.style.configure("Treeview", font=("Segoe UI", 10), rowheight=26)
         self.style.configure("Treeview.Heading", font=("Segoe UI Semibold", 10))
-        self.style.configure("TLabelframe", background=COLORS["card"], bordercolor=COLORS["border"])
-        self.style.configure("TLabelframe.Label", font=("Segoe UI Semibold", 11), foreground=COLORS["header"], background=COLORS["card"])
+        self.style.configure(
+            "TLabelframe", background=COLORS["card"], bordercolor=COLORS["border"]
+        )
+        self.style.configure(
+            "TLabelframe.Label",
+            font=("Segoe UI Semibold", 11),
+            foreground=COLORS["header"],
+            background=COLORS["card"],
+        )
 
     def _section(self, parent, title, hint, actions):
-        """actions: list of (text, command, is_primary?)"""
-        lf = ttk.LabelFrame(parent, text=f"  {title}  ", padding=(18, 14), style="TLabelframe")
+        lf = ttk.LabelFrame(
+            parent, text=f"  {title}  ", padding=(18, 14), style="TLabelframe"
+        )
         lf.pack(fill=tk.X, padx=8, pady=10)
         inner = ttk.Frame(lf, style="Card.TFrame")
         inner.pack(fill=tk.X)
@@ -195,7 +264,9 @@ class MainApp(tk.Tk):
         row.pack(fill=tk.X)
         for text, cmd, primary in actions:
             style = "Accent.TButton" if primary else "TButton"
-            ttk.Button(row, text=text, command=cmd, style=style, width=42).pack(fill=tk.X, pady=4)
+            ttk.Button(row, text=text, command=cmd, style=style, width=42).pack(
+                fill=tk.X, pady=4
+            )
 
     def _build_ui(self):
         root = ttk.Frame(self, padding=(28, 20))
@@ -220,7 +291,12 @@ class MainApp(tk.Tk):
         nb.add(tab_data, text="  Ввод данных  ")
         nb.add(tab_view, text="  Просмотр  ")
 
-        lf_docs = ttk.LabelFrame(tab_docs, text="  Генерация документов  ", padding=(18, 14), style="TLabelframe")
+        lf_docs = ttk.LabelFrame(
+            tab_docs,
+            text="  Генерация документов  ",
+            padding=(18, 14),
+            style="TLabelframe",
+        )
         lf_docs.pack(fill=tk.X, padx=8, pady=10)
         docs_inner = ttk.Frame(lf_docs, style="Card.TFrame")
         docs_inner.pack(fill=tk.X)
@@ -248,11 +324,18 @@ class MainApp(tk.Tk):
             command=lambda: FlexibleTemplateWindow(self),
             width=42,
         ).pack(fill=tk.X, pady=4)
-        self._saved_templates_buttons_holder = ttk.Frame(docs_inner, style="Card.TFrame")
+        self._saved_templates_buttons_holder = ttk.Frame(
+            docs_inner, style="Card.TFrame"
+        )
         self._saved_templates_buttons_holder.pack(fill=tk.X, pady=(4, 0))
         self._reload_saved_template_buttons()
 
-        lf_data = ttk.LabelFrame(tab_data, text="  Добавление записей  ", padding=(18, 14), style="TLabelframe")
+        lf_data = ttk.LabelFrame(
+            tab_data,
+            text="  Добавление записей  ",
+            padding=(18, 14),
+            style="TLabelframe",
+        )
         lf_data.pack(fill=tk.BOTH, expand=True, padx=8, pady=10)
         inner_data = ttk.Frame(lf_data, style="Card.TFrame")
         inner_data.pack(fill=tk.BOTH, expand=True)
@@ -264,10 +347,14 @@ class MainApp(tk.Tk):
 
         search_row = ttk.Frame(inner_data, style="Card.TFrame")
         search_row.pack(fill=tk.X, pady=(0, 8))
-        ttk.Label(search_row, text="Поиск:", style="Card.TLabel").pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Label(search_row, text="Поиск:", style="Card.TLabel").pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
         self._add_entry_search = ttk.Entry(search_row)
         self._add_entry_search.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self._add_entry_search.bind("<KeyRelease>", lambda _e: self._apply_add_entry_filter())
+        self._add_entry_search.bind(
+            "<KeyRelease>", lambda _e: self._apply_add_entry_filter()
+        )
 
         list_wrap = ttk.Frame(inner_data, style="Card.TFrame")
         list_wrap.pack(fill=tk.BOTH, expand=True)
@@ -279,7 +366,7 @@ class MainApp(tk.Tk):
             columns=("title",),
             show="headings",
             selectmode=tk.BROWSE,
-            height=10,
+            height=18,
             yscrollcommand=vsb.set,
         )
         self._add_entry_tree.heading("title", text="Действие")
@@ -287,45 +374,75 @@ class MainApp(tk.Tk):
         vsb.config(command=self._add_entry_tree.yview)
         self._add_entry_tree.grid(row=0, column=0, sticky="nsew")
         vsb.grid(row=0, column=1, sticky="ns")
-        self._add_entry_tree.tag_configure("primary", background=COLORS["accent"], foreground="#ffffff")
+        self._add_entry_tree.tag_configure(
+            "primary", background=COLORS["accent"], foreground="#ffffff"
+        )
         self._add_entry_tree.bind("<Double-1>", self._on_add_entry_activate)
         self._add_entry_tree.bind("<Return>", self._on_add_entry_activate)
 
         self._add_entry_all_items: list[tuple[str, object]] = []
         self._add_entry_filtered_callbacks: list[object] = []
         self._reload_add_entry_sources()
-        lf_templates = ttk.LabelFrame(tab_data, text="  Работа с шаблонами  ", padding=(18, 14), style="TLabelframe")
+        lf_templates = ttk.LabelFrame(
+            tab_data,
+            text="  Работа с шаблонами  ",
+            padding=(18, 14),
+            style="TLabelframe",
+        )
         lf_templates.pack(fill=tk.X, padx=8, pady=(0, 10))
         tpl_actions = ttk.Frame(lf_templates, style="Card.TFrame")
         tpl_actions.pack(fill=tk.X)
-        ttk.Button(tpl_actions, text="Добавить шаблон-кнопку…", command=self._add_saved_template).pack(side=tk.LEFT)
-        ttk.Button(tpl_actions, text="Управление шаблонами…", command=self._manage_saved_templates).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
-        ttk.Button(tpl_actions, text="Библиотека файлов шаблонов…", command=self._manage_template_library).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
+        ttk.Button(
+            tpl_actions,
+            text="Добавить шаблон-кнопку…",
+            command=self._add_saved_template,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            tpl_actions,
+            text="Управление шаблонами…",
+            command=self._manage_saved_templates,
+        ).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(
+            tpl_actions,
+            text="Библиотека файлов шаблонов…",
+            command=self._manage_template_library,
+        ).pack(side=tk.LEFT, padx=(8, 0))
 
-        lf_tables = ttk.LabelFrame(tab_data, text="  Работа с таблицами  ", padding=(18, 14), style="TLabelframe")
+        lf_tables = ttk.LabelFrame(
+            tab_data,
+            text="  Работа с таблицами  ",
+            padding=(18, 14),
+            style="TLabelframe",
+        )
         lf_tables.pack(fill=tk.X, padx=8, pady=(0, 10))
         tables_actions = ttk.Frame(lf_tables, style="Card.TFrame")
         tables_actions.pack(fill=tk.X)
-        ttk.Button(tables_actions, text="Добавить новую таблицу…", command=self._create_custom_table_from_main).pack(
-            side=tk.LEFT
-        )
-        ttk.Button(tables_actions, text="Управление таблицами…", command=self._open_custom_tables_manager).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
+        ttk.Button(
+            tables_actions,
+            text="Добавить новую таблицу…",
+            command=self._create_custom_table_from_main,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            tables_actions,
+            text="Управление таблицами…",
+            command=self._open_custom_tables_manager,
+        ).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Button(
             tables_actions,
             text="Управление полями…",
-            command=lambda: TemplateFieldManagerWindow(self, default_applies_to=APPLIES_USER),
+            command=lambda: TemplateFieldManagerWindow(
+                self, default_applies_to=APPLIES_USER
+            ),
         ).pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(tables_actions, text="Подключение к БД…", command=self._open_database_settings).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
+        ttk.Button(
+            tables_actions,
+            text="Подключение к БД…",
+            command=self._open_database_settings,
+        ).pack(side=tk.LEFT, padx=(8, 0))
 
-        lf_view = ttk.LabelFrame(tab_view, text="  Таблицы  ", padding=(18, 14), style="TLabelframe")
+        lf_view = ttk.LabelFrame(
+            tab_view, text="  Таблицы  ", padding=(18, 14), style="TLabelframe"
+        )
         lf_view.pack(fill=tk.X, padx=8, pady=10)
         inner_view = ttk.Frame(lf_view, style="Card.TFrame")
         inner_view.pack(fill=tk.X)
@@ -334,9 +451,25 @@ class MainApp(tk.Tk):
             text="Быстрый просмотр сохранённых пользователей, объектов и транспорта. Здесь же можно редактировать значения доп. полей.",
             style="Hint.TLabel",
         ).pack(anchor=tk.W, pady=(0, 12))
-        ttk.Button(inner_view, text="Открыть список пользователей", command=lambda: DataViewWindow(self, "users"), style="Accent.TButton", width=42).pack(fill=tk.X, pady=4)
-        ttk.Button(inner_view, text="Открыть список недвижимости", command=lambda: DataViewWindow(self, "apartments"), width=42).pack(fill=tk.X, pady=4)
-        ttk.Button(inner_view, text="Открыть список автомобилей", command=lambda: DataViewWindow(self, "vehicles"), width=42).pack(fill=tk.X, pady=4)
+        ttk.Button(
+            inner_view,
+            text="Открыть список пользователей",
+            command=lambda: DataViewWindow(self, "users"),
+            style="Accent.TButton",
+            width=42,
+        ).pack(fill=tk.X, pady=4)
+        ttk.Button(
+            inner_view,
+            text="Открыть список недвижимости",
+            command=lambda: DataViewWindow(self, "apartments"),
+            width=42,
+        ).pack(fill=tk.X, pady=4)
+        ttk.Button(
+            inner_view,
+            text="Открыть список автомобилей",
+            command=lambda: DataViewWindow(self, "vehicles"),
+            width=42,
+        ).pack(fill=tk.X, pady=4)
         self._custom_tables_buttons_holder = ttk.Frame(inner_view, style="Card.TFrame")
         self._custom_tables_buttons_holder.pack(fill=tk.X)
         self._reload_custom_table_buttons()
@@ -357,16 +490,20 @@ class MainApp(tk.Tk):
 
         rows = list_custom_tables()
         if not rows:
-            ttk.Label(self._custom_tables_buttons_holder, text="Пока нет новых таблиц.", style="Hint.TLabel").pack(
-                anchor=tk.W
-            )
+            ttk.Label(
+                self._custom_tables_buttons_holder,
+                text="Пока нет новых таблиц.",
+                style="Hint.TLabel",
+            ).pack(anchor=tk.W)
             return
 
         for _tid, title, table_name, fields in rows:
             ttk.Button(
                 self._custom_tables_buttons_holder,
                 text=f"Открыть список {title}",
-                command=lambda t=title, tn=table_name, f=fields: CustomTableDataWindow(self, t, tn, f),
+                command=lambda t=title, tn=table_name, f=fields: CustomTableDataWindow(
+                    self, t, tn, f
+                ),
             ).pack(fill=tk.X, pady=4)
 
     def _reload_custom_table_add_buttons(self):
@@ -376,13 +513,22 @@ class MainApp(tk.Tk):
         if not hasattr(self, "_add_entry_tree"):
             return
         self._add_entry_all_items = [
-            ("Добавить пользователя (ФИО, паспорт, контакты…)", lambda: DataEntryWindow(self, "user")),
-            ("Добавить объект недвижимости", lambda: DataEntryWindow(self, "apartment")),
+            (
+                "Добавить пользователя (ФИО, паспорт, контакты…)",
+                lambda: DataEntryWindow(self, "user"),
+            ),
+            (
+                "Добавить объект недвижимости",
+                lambda: DataEntryWindow(self, "apartment"),
+            ),
             ("Добавить автомобиль", lambda: DataEntryWindow(self, "vehicle")),
         ]
         for _tid, title, table_name, fields in list_custom_tables():
             self._add_entry_all_items.append(
-                (f"Добавить запись в {title}", lambda tn=table_name, f=fields: self._open_add_row_window(tn, f))
+                (
+                    f"Добавить запись в {title}",
+                    lambda tn=table_name, f=fields: self._open_add_row_window(tn, f),
+                )
             )
         self._apply_add_entry_filter()
 
@@ -438,11 +584,20 @@ class MainApp(tk.Tk):
                 style="Hint.TLabel",
             ).pack(anchor=tk.W)
             return
-        for _cid, title, template_filename, _applies_to, _custom_table_name, sources in rows:
+        for (
+            _cid,
+            title,
+            template_filename,
+            _applies_to,
+            _custom_table_name,
+            sources,
+        ) in rows:
             ttk.Button(
                 self._saved_templates_buttons_holder,
                 text=f"Сформировать: {title}",
-                command=lambda t=title, p=template_filename, s=sources: PresetTemplateWindow(self, t, p, s),
+                command=lambda t=title, p=template_filename, s=sources: PresetTemplateWindow(
+                    self, t, p, s
+                ),
             ).pack(fill=tk.X, pady=3)
 
     def _add_saved_template(self):
@@ -536,43 +691,86 @@ class DatabaseConnectionWindow(tk.Toplevel):
         modes = ttk.Frame(outer, style="Card.TFrame")
         modes.pack(fill=tk.X)
         ttk.Radiobutton(
-            modes, text="Встроенная SQLite (data/app.db)", variable=self._mode, value="embedded"
+            modes,
+            text="Встроенная SQLite (data/app.db)",
+            variable=self._mode,
+            value="embedded",
         ).pack(anchor=tk.W)
         row2 = ttk.Frame(modes, style="Card.TFrame")
         row2.pack(fill=tk.X, pady=(8, 0))
-        ttk.Radiobutton(row2, text="Другой файл SQLite", variable=self._mode, value="sqlite_file").pack(side=tk.LEFT)
-        ttk.Entry(row2, textvariable=self._path_var, width=50).pack(side=tk.LEFT, padx=(8, 4), fill=tk.X, expand=True)
+        ttk.Radiobutton(
+            row2, text="Другой файл SQLite", variable=self._mode, value="sqlite_file"
+        ).pack(side=tk.LEFT)
+        ttk.Entry(row2, textvariable=self._path_var, width=50).pack(
+            side=tk.LEFT, padx=(8, 4), fill=tk.X, expand=True
+        )
         ttk.Button(row2, text="Обзор…", command=self._browse_sqlite).pack(side=tk.LEFT)
-        ttk.Radiobutton(modes, text="PostgreSQL", variable=self._mode, value="postgres").pack(anchor=tk.W, pady=(10, 0))
+        ttk.Radiobutton(
+            modes, text="PostgreSQL", variable=self._mode, value="postgres"
+        ).pack(anchor=tk.W, pady=(10, 0))
 
-        pg = ttk.LabelFrame(modes, text="  Параметры PostgreSQL  ", padding=(10, 8), style="TLabelframe")
+        pg = ttk.LabelFrame(
+            modes, text="  Параметры PostgreSQL  ", padding=(10, 8), style="TLabelframe"
+        )
         pg.pack(fill=tk.X, pady=(6, 0), padx=(0, 0))
         g = ttk.Frame(pg, style="Card.TFrame")
         g.pack(fill=tk.X)
-        ttk.Label(g, text="Хост:", style="Card.TLabel").grid(row=0, column=0, sticky="e", padx=(0, 6), pady=3)
-        ttk.Entry(g, textvariable=self._pg_host, width=36).grid(row=0, column=1, sticky="ew", pady=3)
-        ttk.Label(g, text="Порт:", style="Card.TLabel").grid(row=0, column=2, sticky="e", padx=(12, 6), pady=3)
-        ttk.Entry(g, textvariable=self._pg_port, width=8).grid(row=0, column=3, sticky="w", pady=3)
-        ttk.Label(g, text="Пользователь:", style="Card.TLabel").grid(row=1, column=0, sticky="e", padx=(0, 6), pady=3)
-        ttk.Entry(g, textvariable=self._pg_user, width=36).grid(row=1, column=1, sticky="ew", pady=3)
-        ttk.Label(g, text="Пароль:", style="Card.TLabel").grid(row=1, column=2, sticky="e", padx=(12, 6), pady=3)
-        ttk.Entry(g, textvariable=self._pg_password, width=20, show="*").grid(row=1, column=3, sticky="w", pady=3)
-        ttk.Label(g, text="Имя БД:", style="Card.TLabel").grid(row=2, column=0, sticky="e", padx=(0, 6), pady=3)
-        ttk.Entry(g, textvariable=self._pg_db, width=36).grid(row=2, column=1, columnspan=3, sticky="ew", pady=3)
+        ttk.Label(g, text="Хост:", style="Card.TLabel").grid(
+            row=0, column=0, sticky="e", padx=(0, 6), pady=3
+        )
+        ttk.Entry(g, textvariable=self._pg_host, width=36).grid(
+            row=0, column=1, sticky="ew", pady=3
+        )
+        ttk.Label(g, text="Порт:", style="Card.TLabel").grid(
+            row=0, column=2, sticky="e", padx=(12, 6), pady=3
+        )
+        ttk.Entry(g, textvariable=self._pg_port, width=8).grid(
+            row=0, column=3, sticky="w", pady=3
+        )
+        ttk.Label(g, text="Пользователь:", style="Card.TLabel").grid(
+            row=1, column=0, sticky="e", padx=(0, 6), pady=3
+        )
+        ttk.Entry(g, textvariable=self._pg_user, width=36).grid(
+            row=1, column=1, sticky="ew", pady=3
+        )
+        ttk.Label(g, text="Пароль:", style="Card.TLabel").grid(
+            row=1, column=2, sticky="e", padx=(12, 6), pady=3
+        )
+        ttk.Entry(g, textvariable=self._pg_password, width=20, show="*").grid(
+            row=1, column=3, sticky="w", pady=3
+        )
+        ttk.Label(g, text="Имя БД:", style="Card.TLabel").grid(
+            row=2, column=0, sticky="e", padx=(0, 6), pady=3
+        )
+        ttk.Entry(g, textvariable=self._pg_db, width=36).grid(
+            row=2, column=1, columnspan=3, sticky="ew", pady=3
+        )
         g.columnconfigure(1, weight=1)
 
-        ttk.Radiobutton(modes, text="Строка подключения SQLAlchemy (вручную)", variable=self._mode, value="url").pack(
-            anchor=tk.W, pady=(12, 0)
+        ttk.Radiobutton(
+            modes,
+            text="Строка подключения SQLAlchemy (вручную)",
+            variable=self._mode,
+            value="url",
+        ).pack(anchor=tk.W, pady=(12, 0))
+        ttk.Entry(modes, textvariable=self._url_var, width=86).pack(
+            fill=tk.X, pady=(6, 0)
         )
-        ttk.Entry(modes, textvariable=self._url_var, width=86).pack(fill=tk.X, pady=(6, 0))
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X, pady=(18, 0))
-        ttk.Button(bar, text="Проверить подключение", command=self._test).pack(side=tk.LEFT)
-        ttk.Button(bar, text="Сохранить и переподключить", command=self._save, style="Accent.TButton").pack(
-            side=tk.LEFT, padx=(8, 0)
+        ttk.Button(bar, text="Проверить подключение", command=self._test).pack(
+            side=tk.LEFT
         )
-        ttk.Button(bar, text="Создать/обновить таблицы", command=self._init_schema).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(
+            bar,
+            text="Сохранить и переподключить",
+            command=self._save,
+            style="Accent.TButton",
+        ).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(
+            bar, text="Создать/обновить таблицы", command=self._init_schema
+        ).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Button(bar, text="Закрыть", command=self.destroy).pack(side=tk.RIGHT)
 
     def _browse_sqlite(self):
@@ -648,7 +846,9 @@ class DatabaseConnectionWindow(tk.Toplevel):
                 self.master._reload_custom_table_buttons()
                 self.master._reload_custom_table_add_buttons()
                 self.master._reload_saved_template_buttons()
-            messagebox.showinfo("Готово", "Настройки сохранены, выполнено переподключение к БД.")
+            messagebox.showinfo(
+                "Готово", "Настройки сохранены, выполнено переподключение к БД."
+            )
             self.destroy()
         except Exception as e:
             messagebox.showerror("Ошибка", str(e))
@@ -689,7 +889,9 @@ class DocumentWindow(tk.Toplevel):
         outer = ttk.Frame(self, padding=24)
         outer.pack(fill=tk.BOTH, expand=True)
 
-        ttk.Label(outer, text="Параметры генерации", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(outer, text="Параметры генерации", style="Title.TLabel").pack(
+            anchor=tk.W
+        )
         ttk.Label(
             outer,
             text="Введите числовые ID из базы. Шаблон подбирается по типу документа (см. блок ниже).",
@@ -702,7 +904,9 @@ class DocumentWindow(tk.Toplevel):
         self.entries = {}
         fields = self._get_required_fields()
         for idx, field in enumerate(fields):
-            ttk.Label(form, text=field, style="Card.TLabel").grid(row=idx, column=0, sticky="e", padx=(0, 12), pady=6)
+            ttk.Label(form, text=field, style="Card.TLabel").grid(
+                row=idx, column=0, sticky="e", padx=(0, 12), pady=6
+            )
             if field in ("ID покупателя", "ID продавца"):
                 entry = _create_id_combobox(form, APPLIES_USER, width=36)
             elif field == "ID недвижимости":
@@ -717,22 +921,43 @@ class DocumentWindow(tk.Toplevel):
 
         tpl = ttk.LabelFrame(outer, text="  Шаблон Word  ", padding=(16, 10))
         tpl.pack(fill=tk.X, pady=(0, 12))
-        ttk.Label(tpl, textvariable=self._template_var, style="Hint.TLabel", wraplength=500, justify=tk.LEFT).pack(anchor=tk.W)
+        ttk.Label(
+            tpl,
+            textvariable=self._template_var,
+            style="Hint.TLabel",
+            wraplength=500,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W)
         tpl_btns = ttk.Frame(tpl, style="Card.TFrame")
         tpl_btns.pack(fill=tk.X, pady=(10, 0))
-        ttk.Button(tpl_btns, text="Другой шаблон…", command=self._select_template).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(tpl_btns, text="Снова файл из папки template", command=self._reset_to_default_template).pack(side=tk.LEFT)
+        ttk.Button(tpl_btns, text="Другой шаблон…", command=self._select_template).pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
+        ttk.Button(
+            tpl_btns,
+            text="Снова файл из папки template",
+            command=self._reset_to_default_template,
+        ).pack(side=tk.LEFT)
 
         fmt = ttk.LabelFrame(outer, text="  Формат файла  ", padding=(16, 10))
         fmt.pack(fill=tk.X, pady=(0, 12))
         rf = ttk.Frame(fmt, style="Card.TFrame")
         rf.pack(fill=tk.X)
-        ttk.Radiobutton(rf, text="DOCX (Word)", variable=self.file_format, value="docx").pack(side=tk.LEFT, padx=(0, 20))
-        ttk.Radiobutton(rf, text="PDF", variable=self.file_format, value="pdf").pack(side=tk.LEFT)
+        ttk.Radiobutton(
+            rf, text="DOCX (Word)", variable=self.file_format, value="docx"
+        ).pack(side=tk.LEFT, padx=(0, 20))
+        ttk.Radiobutton(rf, text="PDF", variable=self.file_format, value="pdf").pack(
+            side=tk.LEFT
+        )
 
         btns = ttk.Frame(outer)
         btns.pack(fill=tk.X, pady=(8, 0))
-        ttk.Button(btns, text="Сгенерировать и сохранить…", command=self._generate, style="Accent.TButton").pack(side=tk.LEFT)
+        ttk.Button(
+            btns,
+            text="Сгенерировать и сохранить…",
+            command=self._generate,
+            style="Accent.TButton",
+        ).pack(side=tk.LEFT)
 
     def _get_required_fields(self):
         if self.doc_type == "apartment":
@@ -740,8 +965,14 @@ class DocumentWindow(tk.Toplevel):
         return ["ID покупателя", "ID продавца", "ID автомобиля"]
 
     def _refresh_template_display(self):
-        if self._custom_template and self.template_path and os.path.isfile(self.template_path):
-            self._template_var.set(f"Используется выбранный вами файл:\n{self.template_path}")
+        if (
+            self._custom_template
+            and self.template_path
+            and os.path.isfile(self.template_path)
+        ):
+            self._template_var.set(
+                f"Используется выбранный вами файл:\n{self.template_path}"
+            )
             return
         p = default_template_path(self.doc_type)
         if p is not None:
@@ -764,7 +995,11 @@ class DocumentWindow(tk.Toplevel):
 
     def _select_template(self):
         path = filedialog.askopenfilename(
-            filetypes=[("Шаблон документа", "*.docx *.pdf"), ("Документ Word", "*.docx"), ("PDF", "*.pdf")],
+            filetypes=[
+                ("Шаблон документа", "*.docx *.pdf"),
+                ("Документ Word", "*.docx"),
+                ("PDF", "*.pdf"),
+            ],
             title="Выберите файл шаблона",
         )
         if not path:
@@ -796,7 +1031,9 @@ class DocumentWindow(tk.Toplevel):
 
             output_path = filedialog.asksaveasfilename(
                 defaultextension=f".{file_ext}",
-                filetypes=[("PDF", "*.pdf")] if file_ext == "pdf" else [("Word", "*.docx")],
+                filetypes=(
+                    [("PDF", "*.pdf")] if file_ext == "pdf" else [("Word", "*.docx")]
+                ),
                 title="Куда сохранить документ",
             )
 
@@ -805,9 +1042,13 @@ class DocumentWindow(tk.Toplevel):
 
             if template_ext == ".pdf":
                 if file_ext != "pdf":
-                    raise ValueError("Для PDF-шаблона доступно сохранение только в формате PDF.")
+                    raise ValueError(
+                        "Для PDF-шаблона доступно сохранение только в формате PDF."
+                    )
                 if self.doc_type == "apartment":
-                    fill_re_apartment_pdf_template(*ids, self.template_path, output_path)
+                    fill_re_apartment_pdf_template(
+                        *ids, self.template_path, output_path
+                    )
                 else:
                     fill_vehicle_pdf_template(*ids, self.template_path, output_path)
                 message = f"PDF сохранён:\n{output_path}"
@@ -868,7 +1109,9 @@ class FlexibleTemplateWindow(tk.Toplevel):
     def _build(self):
         outer = ttk.Frame(self, padding=20)
         outer.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(outer, text="Произвольный шаблон", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(outer, text="Произвольный шаблон", style="Title.TLabel").pack(
+            anchor=tk.W
+        )
         ttk.Label(
             outer,
             text="Выберите .docx или .pdf шаблон вручную, затем отметьте таблицы и ID записей, значения которых нужно подставить в метки.",
@@ -880,15 +1123,35 @@ class FlexibleTemplateWindow(tk.Toplevel):
         tpl = ttk.LabelFrame(outer, text="  Файл шаблона  ", padding=(12, 10))
         tpl.pack(fill=tk.X, pady=(0, 10))
         self._template_var = tk.StringVar(value="Файл не выбран.")
-        ttk.Label(tpl, textvariable=self._template_var, style="Hint.TLabel", wraplength=700, justify=tk.LEFT).pack(anchor=tk.W)
-        ttk.Button(tpl, text="Выбрать .docx/.pdf файл…", command=self._select_template, style="Accent.TButton").pack(anchor=tk.W, pady=(8, 0))
+        ttk.Label(
+            tpl,
+            textvariable=self._template_var,
+            style="Hint.TLabel",
+            wraplength=700,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W)
+        ttk.Button(
+            tpl,
+            text="Выбрать .docx/.pdf файл…",
+            command=self._select_template,
+            style="Accent.TButton",
+        ).pack(anchor=tk.W, pady=(8, 0))
 
         src = ttk.LabelFrame(outer, text="  Таблицы и ID  ", padding=(12, 10))
         src.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
-        ttk.Label(src, text="Добавьте нужные таблицы и укажите ID записи:", style="Hint.TLabel").pack(anchor=tk.W, pady=(0, 8))
+        ttk.Label(
+            src,
+            text="Добавьте нужные таблицы и укажите ID записи:",
+            style="Hint.TLabel",
+        ).pack(anchor=tk.W, pady=(0, 8))
         top_actions = ttk.Frame(src, style="Card.TFrame")
         top_actions.pack(fill=tk.X, pady=(0, 8))
-        ttk.Button(top_actions, text="+ Добавить таблицу", command=self._add_source_row, style="Accent.TButton").pack(side=tk.LEFT)
+        ttk.Button(
+            top_actions,
+            text="+ Добавить таблицу",
+            command=self._add_source_row,
+            style="Accent.TButton",
+        ).pack(side=tk.LEFT)
         self._sources_holder = ttk.Frame(src, style="Card.TFrame")
         self._sources_holder.pack(fill=tk.BOTH, expand=True)
         self._build_source_options()
@@ -898,12 +1161,21 @@ class FlexibleTemplateWindow(tk.Toplevel):
         fmt.pack(fill=tk.X, pady=(0, 10))
         rf = ttk.Frame(fmt, style="Card.TFrame")
         rf.pack(fill=tk.X)
-        ttk.Radiobutton(rf, text="DOCX (Word)", variable=self.file_format, value="docx").pack(side=tk.LEFT, padx=(0, 20))
-        ttk.Radiobutton(rf, text="PDF", variable=self.file_format, value="pdf").pack(side=tk.LEFT)
+        ttk.Radiobutton(
+            rf, text="DOCX (Word)", variable=self.file_format, value="docx"
+        ).pack(side=tk.LEFT, padx=(0, 20))
+        ttk.Radiobutton(rf, text="PDF", variable=self.file_format, value="pdf").pack(
+            side=tk.LEFT
+        )
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X)
-        ttk.Button(bar, text="Сгенерировать и сохранить…", command=self._generate, style="Accent.TButton").pack(side=tk.RIGHT)
+        ttk.Button(
+            bar,
+            text="Сгенерировать и сохранить…",
+            command=self._generate,
+            style="Accent.TButton",
+        ).pack(side=tk.RIGHT)
 
     def _build_source_options(self):
         self._source_options = [
@@ -912,7 +1184,9 @@ class FlexibleTemplateWindow(tk.Toplevel):
             (APPLIES_VEHICLE, "Автомобили"),
         ]
         for _tid, title, table_name, _fields in list_custom_tables():
-            self._source_options.append((f"custom:{table_name}", f"{title} (пользовательская)"))
+            self._source_options.append(
+                (f"custom:{table_name}", f"{title} (пользовательская)")
+            )
         self._source_labels = {scope: title for scope, title in self._source_options}
 
     def _source_scope_by_label(self, label: str) -> str | None:
@@ -935,11 +1209,18 @@ class FlexibleTemplateWindow(tk.Toplevel):
             width=32,
         )
         combo.pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Label(row_frame, text="ID:", style="Card.TLabel").pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Label(row_frame, text="ID:", style="Card.TLabel").pack(
+            side=tk.LEFT, padx=(0, 6)
+        )
         init_scope = self._source_scope_by_label(source_var.get()) or APPLIES_USER
         id_entry = _create_id_combobox(row_frame, init_scope, width=14)
         id_entry.pack(side=tk.LEFT)
-        row_data: dict[str, object] = {"frame": row_frame, "source_var": source_var, "id_entry": id_entry}
+        row_data: dict[str, object] = {
+            "frame": row_frame,
+            "source_var": source_var,
+            "id_entry": id_entry,
+        }
+
         def _rebuild_id_entry(_event=None):
             scope = self._source_scope_by_label(source_var.get())
             if not scope:
@@ -955,8 +1236,13 @@ class FlexibleTemplateWindow(tk.Toplevel):
             remove_btn = row_data["remove_btn"]
             remove_btn.pack_forget()
             remove_btn.pack(side=tk.LEFT, padx=(8, 0))
+
         combo.bind("<<ComboboxSelected>>", _rebuild_id_entry)
-        remove_btn = ttk.Button(row_frame, text="Удалить", command=lambda d=row_data: self._remove_source_row(d))
+        remove_btn = ttk.Button(
+            row_frame,
+            text="Удалить",
+            command=lambda d=row_data: self._remove_source_row(d),
+        )
         remove_btn.pack(side=tk.LEFT, padx=(8, 0))
         row_data["remove_btn"] = remove_btn
         self._source_rows.append(row_data)
@@ -982,7 +1268,11 @@ class FlexibleTemplateWindow(tk.Toplevel):
 
     def _select_template(self):
         path = filedialog.askopenfilename(
-            filetypes=[("Шаблон документа", "*.docx *.pdf"), ("Документ Word", "*.docx"), ("PDF", "*.pdf")],
+            filetypes=[
+                ("Шаблон документа", "*.docx *.pdf"),
+                ("Документ Word", "*.docx"),
+                ("PDF", "*.pdf"),
+            ],
             title="Выберите файл шаблона",
         )
         if not path:
@@ -1001,12 +1291,18 @@ class FlexibleTemplateWindow(tk.Toplevel):
             source_label = source_var.get().strip()
             scope = self._source_scope_by_label(source_label)
             if not scope:
-                raise ValueError(f"Некорректная таблица: {source_label or 'не выбрана'}.")
+                raise ValueError(
+                    f"Некорректная таблица: {source_label or 'не выбрана'}."
+                )
             raw_id = _extract_leading_id(id_entry.get().strip())
             if not raw_id:
-                raise ValueError(f"Для таблицы '{self._source_labels.get(scope, scope)}' укажите ID.")
+                raise ValueError(
+                    f"Для таблицы '{self._source_labels.get(scope, scope)}' укажите ID."
+                )
             if not raw_id.isdigit() or int(raw_id) <= 0:
-                raise ValueError(f"ID для таблицы '{self._source_labels.get(scope, scope)}' должен быть положительным целым числом.")
+                raise ValueError(
+                    f"ID для таблицы '{self._source_labels.get(scope, scope)}' должен быть положительным целым числом."
+                )
             selected.append((scope, int(raw_id)))
         return selected
 
@@ -1022,7 +1318,9 @@ class FlexibleTemplateWindow(tk.Toplevel):
             file_ext = self.file_format.get()
             output_path = filedialog.asksaveasfilename(
                 defaultextension=f".{file_ext}",
-                filetypes=[("PDF", "*.pdf")] if file_ext == "pdf" else [("Word", "*.docx")],
+                filetypes=(
+                    [("PDF", "*.pdf")] if file_ext == "pdf" else [("Word", "*.docx")]
+                ),
                 title="Куда сохранить документ",
             )
             if not output_path:
@@ -1030,13 +1328,19 @@ class FlexibleTemplateWindow(tk.Toplevel):
 
             if template_ext == ".pdf":
                 if file_ext != "pdf":
-                    raise ValueError("Для PDF-шаблона доступно сохранение только в формате PDF.")
-                fill_template_for_sources_pdf(source_pairs, self.template_path, output_path)
+                    raise ValueError(
+                        "Для PDF-шаблона доступно сохранение только в формате PDF."
+                    )
+                fill_template_for_sources_pdf(
+                    source_pairs, self.template_path, output_path
+                )
                 message = f"PDF сохранён:\n{output_path}"
             elif file_ext == "pdf":
                 with tempfile.NamedTemporaryFile(suffix=".docx", delete=False) as tmp:
                     temp_docx_path = tmp.name
-                fill_template_for_sources(source_pairs, self.template_path, temp_docx_path)
+                fill_template_for_sources(
+                    source_pairs, self.template_path, temp_docx_path
+                )
                 success, msg = convert_docx_to_pdf(temp_docx_path, output_path)
                 os.remove(temp_docx_path)
                 temp_docx_path = None
@@ -1073,7 +1377,9 @@ class TemplateLibraryWindow(tk.Toplevel):
     def _build(self):
         outer = ttk.Frame(self, padding=16)
         outer.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(outer, text="Файлы шаблонов .docx", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(outer, text="Файлы шаблонов .docx", style="Title.TLabel").pack(
+            anchor=tk.W
+        )
         ttk.Label(
             outer,
             text="Создавайте, импортируйте, переименовывайте и удаляйте шаблоны в локальной библиотеке.",
@@ -1081,17 +1387,27 @@ class TemplateLibraryWindow(tk.Toplevel):
         ).pack(anchor=tk.W, pady=(4, 10))
 
         cols = ("name",)
-        self._tree = ttk.Treeview(outer, columns=cols, show="headings", selectmode=tk.BROWSE)
+        self._tree = ttk.Treeview(
+            outer, columns=cols, show="headings", selectmode=tk.BROWSE
+        )
         self._tree.heading("name", text="Имя файла")
         self._tree.column("name", width=860, anchor=tk.W)
         self._tree.pack(fill=tk.BOTH, expand=True)
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X, pady=(10, 0))
-        ttk.Button(bar, text="Создать пустой…", command=self._create_empty).pack(side=tk.LEFT)
-        ttk.Button(bar, text="Импортировать .docx…", command=self._import_docx).pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(bar, text="Переименовать…", command=self._rename_selected).pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(bar, text="Удалить", command=self._delete_selected).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(bar, text="Создать пустой…", command=self._create_empty).pack(
+            side=tk.LEFT
+        )
+        ttk.Button(bar, text="Импортировать .docx…", command=self._import_docx).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(bar, text="Переименовать…", command=self._rename_selected).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(bar, text="Удалить", command=self._delete_selected).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         ttk.Button(bar, text="Обновить", command=self._reload).pack(side=tk.RIGHT)
 
     def _reload(self):
@@ -1129,7 +1445,9 @@ class TemplateLibraryWindow(tk.Toplevel):
         btns = ttk.Frame(root)
         btns.pack(fill=tk.X, pady=(10, 0))
         ttk.Button(btns, text="Отмена", command=w.destroy).pack(side=tk.RIGHT)
-        ttk.Button(btns, text="OK", command=_ok, style="Accent.TButton").pack(side=tk.RIGHT, padx=(0, 8))
+        ttk.Button(btns, text="OK", command=_ok, style="Accent.TButton").pack(
+            side=tk.RIGHT, padx=(0, 8)
+        )
         w.wait_window()
         return str(result["value"])
 
@@ -1145,10 +1463,14 @@ class TemplateLibraryWindow(tk.Toplevel):
             messagebox.showerror("Ошибка", str(e))
 
     def _import_docx(self):
-        src = filedialog.askopenfilename(filetypes=[("Документ Word", "*.docx")], title="Выберите .docx файл")
+        src = filedialog.askopenfilename(
+            filetypes=[("Документ Word", "*.docx")], title="Выберите .docx файл"
+        )
         if not src:
             return
-        target_name = self._ask_name("Импорт шаблона", "Имя файла в библиотеке (пусто = исходное):")
+        target_name = self._ask_name(
+            "Импорт шаблона", "Имя файла в библиотеке (пусто = исходное):"
+        )
         try:
             import_template(src, target_name or None)
             self._reload()
@@ -1161,7 +1483,9 @@ class TemplateLibraryWindow(tk.Toplevel):
         if not old_name:
             messagebox.showwarning("Нет выбора", "Выберите шаблон в списке.")
             return
-        new_name = self._ask_name("Переименование", "Новое имя файла:", initial=old_name)
+        new_name = self._ask_name(
+            "Переименование", "Новое имя файла:", initial=old_name
+        )
         if not new_name:
             return
         try:
@@ -1176,7 +1500,9 @@ class TemplateLibraryWindow(tk.Toplevel):
         if not name:
             messagebox.showwarning("Нет выбора", "Выберите шаблон в списке.")
             return
-        if not messagebox.askyesno("Удаление", f"Удалить шаблон '{name}' из библиотеки?"):
+        if not messagebox.askyesno(
+            "Удаление", f"Удалить шаблон '{name}' из библиотеки?"
+        ):
             return
         try:
             delete_template(name)
@@ -1203,7 +1529,9 @@ class AddSavedTemplateWindow(tk.Toplevel):
     def _build(self):
         outer = ttk.Frame(self, padding=20)
         outer.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(outer, text="Новая кнопка генерации", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(outer, text="Новая кнопка генерации", style="Title.TLabel").pack(
+            anchor=tk.W
+        )
         ttk.Label(
             outer,
             text="Добавьте шаблон, который появится отдельной кнопкой во вкладке «Документы».",
@@ -1214,23 +1542,37 @@ class AddSavedTemplateWindow(tk.Toplevel):
 
         base = ttk.LabelFrame(outer, text="  Параметры  ", padding=(12, 10))
         base.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(base, text="Название кнопки:", style="Card.TLabel").grid(row=0, column=0, sticky="e", padx=(0, 8), pady=5)
+        ttk.Label(base, text="Название кнопки:", style="Card.TLabel").grid(
+            row=0, column=0, sticky="e", padx=(0, 8), pady=5
+        )
         self._title_entry = ttk.Entry(base, width=48)
         self._title_entry.grid(row=0, column=1, sticky="ew", pady=5)
-        ttk.Label(base, text="Шаблон:", style="Card.TLabel").grid(row=1, column=0, sticky="ne", padx=(0, 8), pady=5)
+        ttk.Label(base, text="Шаблон:", style="Card.TLabel").grid(
+            row=1, column=0, sticky="ne", padx=(0, 8), pady=5
+        )
         tpl_block = ttk.Frame(base, style="Card.TFrame")
         tpl_block.grid(row=1, column=1, rowspan=2, sticky="ew", pady=(4, 6))
         r0 = ttk.Frame(tpl_block, style="Card.TFrame")
         r0.pack(anchor=tk.W)
         ttk.Radiobutton(
-            r0, text="Из библиотеки", variable=self._template_src, value="library", command=self._sync_template_widgets
+            r0,
+            text="Из библиотеки",
+            variable=self._template_src,
+            value="library",
+            command=self._sync_template_widgets,
         ).pack(side=tk.LEFT)
         ttk.Radiobutton(
-            r0, text="Внешний файл", variable=self._template_src, value="external", command=self._sync_template_widgets
+            r0,
+            text="Внешний файл",
+            variable=self._template_src,
+            value="external",
+            command=self._sync_template_widgets,
         ).pack(side=tk.LEFT, padx=(16, 0))
         lib_row = ttk.Frame(tpl_block, style="Card.TFrame")
         lib_row.pack(fill=tk.X, pady=(8, 0))
-        ttk.Label(lib_row, text="Файл в папке template:", style="Card.TLabel").pack(side=tk.LEFT)
+        ttk.Label(lib_row, text="Файл в папке template:", style="Card.TLabel").pack(
+            side=tk.LEFT
+        )
         lib_names = list_templates()
         self._lib_combo = ttk.Combobox(
             lib_row,
@@ -1242,32 +1584,49 @@ class AddSavedTemplateWindow(tk.Toplevel):
         self._lib_combo.pack(side=tk.LEFT, padx=(6, 0), fill=tk.X, expand=True)
         if lib_names:
             self._lib_combo.current(0)
-        self._lib_combo.bind("<<ComboboxSelected>>", lambda _e: self._sync_template_widgets())
+        self._lib_combo.bind(
+            "<<ComboboxSelected>>", lambda _e: self._sync_template_widgets()
+        )
         ext_row = ttk.Frame(tpl_block, style="Card.TFrame")
         ext_row.pack(fill=tk.X, pady=(8, 0))
-        ttk.Button(ext_row, text="Выбрать .docx на диске…", command=self._select_template).pack(side=tk.LEFT)
+        ttk.Button(
+            ext_row, text="Выбрать .docx на диске…", command=self._select_template
+        ).pack(side=tk.LEFT)
         self._template_var = tk.StringVar(value="")
-        ttk.Label(tpl_block, textvariable=self._template_var, style="Hint.TLabel", justify=tk.LEFT, wraplength=520).pack(
-            anchor=tk.W, pady=(8, 0)
-        )
+        ttk.Label(
+            tpl_block,
+            textvariable=self._template_var,
+            style="Hint.TLabel",
+            justify=tk.LEFT,
+            wraplength=520,
+        ).pack(anchor=tk.W, pady=(8, 0))
         self._sync_template_widgets()
         base.columnconfigure(1, weight=1)
 
         src = ttk.LabelFrame(outer, text="  Таблицы для ввода ID  ", padding=(12, 10))
         src.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
-        ttk.Label(src, text="Добавляйте таблицы кнопкой '+' (можно повторять одну и ту же):", style="Hint.TLabel").pack(
-            anchor=tk.W, pady=(0, 8)
-        )
+        ttk.Label(
+            src,
+            text="Добавляйте таблицы кнопкой '+' (можно повторять одну и ту же):",
+            style="Hint.TLabel",
+        ).pack(anchor=tk.W, pady=(0, 8))
         top_actions = ttk.Frame(src, style="Card.TFrame")
         top_actions.pack(fill=tk.X, pady=(0, 8))
-        ttk.Button(top_actions, text="+ Добавить таблицу", command=self._add_source_row, style="Accent.TButton").pack(side=tk.LEFT)
+        ttk.Button(
+            top_actions,
+            text="+ Добавить таблицу",
+            command=self._add_source_row,
+            style="Accent.TButton",
+        ).pack(side=tk.LEFT)
         self._sources_holder = ttk.Frame(src, style="Card.TFrame")
         self._sources_holder.pack(fill=tk.BOTH, expand=True)
         self._build_sources()
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X)
-        ttk.Button(bar, text="Сохранить", command=self._save, style="Accent.TButton").pack(side=tk.RIGHT)
+        ttk.Button(
+            bar, text="Сохранить", command=self._save, style="Accent.TButton"
+        ).pack(side=tk.RIGHT)
 
     def _build_sources(self):
         self._source_options = [
@@ -1276,7 +1635,9 @@ class AddSavedTemplateWindow(tk.Toplevel):
             (APPLIES_VEHICLE, "Автомобили"),
         ]
         for _tid, title, table_name, _fields in list_custom_tables():
-            self._source_options.append((f"custom:{table_name}", f"{title} (пользовательская)"))
+            self._source_options.append(
+                (f"custom:{table_name}", f"{title} (пользовательская)")
+            )
         self._add_source_row()
 
     def _scope_by_label(self, label: str) -> str | None:
@@ -1300,7 +1661,9 @@ class AddSavedTemplateWindow(tk.Toplevel):
         )
         combo.pack(side=tk.LEFT)
         row_data: dict[str, object] = {"frame": row, "source_var": source_var}
-        remove_btn = ttk.Button(row, text="Удалить", command=lambda d=row_data: self._remove_source_row(d))
+        remove_btn = ttk.Button(
+            row, text="Удалить", command=lambda d=row_data: self._remove_source_row(d)
+        )
         remove_btn.pack(side=tk.LEFT, padx=(8, 0))
         row_data["remove_btn"] = remove_btn
         self._source_rows.append(row_data)
@@ -1335,11 +1698,17 @@ class AddSavedTemplateWindow(tk.Toplevel):
                     self._lib_combo.current(0)
                 else:
                     self._lib_combo.set(cur)
-            p = (template_dir() / (self._library_choice.get() or "")).resolve() if self._library_choice.get() else None
+            p = (
+                (template_dir() / (self._library_choice.get() or "")).resolve()
+                if self._library_choice.get()
+                else None
+            )
             if p and p.is_file():
                 self._template_var.set(f"Будет использован: {p}")
             elif not names:
-                self._template_var.set("В папке template нет .docx — откройте «Библиотека файлов шаблонов…».")
+                self._template_var.set(
+                    "В папке template нет .docx — откройте «Библиотека файлов шаблонов…»."
+                )
             else:
                 self._template_var.set("Выберите файл в списке.")
         else:
@@ -1347,7 +1716,9 @@ class AddSavedTemplateWindow(tk.Toplevel):
             if self.template_path and os.path.isfile(self.template_path):
                 self._template_var.set(f"Внешний файл:\n{self.template_path}")
             else:
-                self._template_var.set("Файл не выбран — нажмите «Выбрать .docx на диске…».")
+                self._template_var.set(
+                    "Файл не выбран — нажмите «Выбрать .docx на диске…»."
+                )
 
     def _select_template(self):
         path = filedialog.askopenfilename(
@@ -1368,7 +1739,10 @@ class AddSavedTemplateWindow(tk.Toplevel):
         if self._template_src.get() == "library":
             name = (self._library_choice.get() or "").strip()
             if not name:
-                messagebox.showerror("Ошибка", "Выберите шаблон из библиотеки или добавьте файлы в папку template.")
+                messagebox.showerror(
+                    "Ошибка",
+                    "Выберите шаблон из библиотеки или добавьте файлы в папку template.",
+                )
                 return
             lib_path = template_dir() / name
             if not lib_path.is_file():
@@ -1377,7 +1751,9 @@ class AddSavedTemplateWindow(tk.Toplevel):
             stored_template = name
         else:
             if not self.template_path or not os.path.isfile(self.template_path):
-                messagebox.showerror("Ошибка", "Выберите существующий внешний .docx файл шаблона.")
+                messagebox.showerror(
+                    "Ошибка", "Выберите существующий внешний .docx файл шаблона."
+                )
                 return
             stored_template = str(Path(self.template_path).resolve())
         if not self._source_rows:
@@ -1389,13 +1765,17 @@ class AddSavedTemplateWindow(tk.Toplevel):
             label = source_var.get().strip()
             scope = self._scope_by_label(label)
             if not scope:
-                messagebox.showerror("Ошибка", f"Некорректная таблица: {label or 'не выбрана'}.")
+                messagebox.showerror(
+                    "Ошибка", f"Некорректная таблица: {label or 'не выбрана'}."
+                )
                 return
             sources.append(scope)
         if not sources:
             messagebox.showerror("Ошибка", "Добавьте хотя бы одну таблицу.")
             return
-        ok, msg = add_contract_type(title, stored_template, APPLIES_USER, unknown_tags=sources)
+        ok, msg = add_contract_type(
+            title, stored_template, APPLIES_USER, unknown_tags=sources
+        )
         if ok:
             messagebox.showinfo("Готово", "Шаблон-кнопка добавлен.")
             self.destroy()
@@ -1417,7 +1797,9 @@ class SavedTemplatesManagerWindow(tk.Toplevel):
         outer = ttk.Frame(self, padding=16)
         outer.pack(fill=tk.BOTH, expand=True)
         cols = ("id", "title", "template")
-        self._tree = ttk.Treeview(outer, columns=cols, show="headings", selectmode=tk.BROWSE)
+        self._tree = ttk.Treeview(
+            outer, columns=cols, show="headings", selectmode=tk.BROWSE
+        )
         self._tree.heading("id", text="ID")
         self._tree.column("id", width=70, anchor=tk.CENTER)
         self._tree.heading("title", text="Кнопка")
@@ -1433,7 +1815,14 @@ class SavedTemplatesManagerWindow(tk.Toplevel):
     def _reload(self):
         for iid in self._tree.get_children():
             self._tree.delete(iid)
-        for cid, title, template_filename, _applies_to, _custom_table_name, _sources in list_contract_types():
+        for (
+            cid,
+            title,
+            template_filename,
+            _applies_to,
+            _custom_table_name,
+            _sources,
+        ) in list_contract_types():
             self._tree.insert("", tk.END, values=(cid, title, template_filename))
 
     def _delete(self):
@@ -1453,14 +1842,18 @@ class SavedTemplatesManagerWindow(tk.Toplevel):
 
 
 class PresetTemplateWindow(tk.Toplevel):
-    def __init__(self, parent, title: str, template_path: str, source_scopes: list[str]):
+    def __init__(
+        self, parent, title: str, template_path: str, source_scopes: list[str]
+    ):
         super().__init__(parent)
         self.title(f"Генерация: {title}")
         self.geometry("760x560")
         self.configure(bg=COLORS["bg"])
         self.transient(parent)
         self._stored_template = template_path
-        self.template_path = resolve_contract_template_path(template_path) or template_path
+        self.template_path = (
+            resolve_contract_template_path(template_path) or template_path
+        )
         self.file_format = tk.StringVar(value="docx")
         self._source_scopes = list(source_scopes or [])
         self._source_rows: list[tuple[str, ttk.Entry]] = []
@@ -1480,7 +1873,9 @@ class PresetTemplateWindow(tk.Toplevel):
     def _build(self):
         outer = ttk.Frame(self, padding=20)
         outer.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(outer, text="Заполнение по шаблону-кнопке", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(
+            outer, text="Заполнение по шаблону-кнопке", style="Title.TLabel"
+        ).pack(anchor=tk.W)
         ttk.Label(
             outer,
             text=f"Шаблон (в БД: {self._stored_template}):\n{self.template_path}",
@@ -1491,12 +1886,20 @@ class PresetTemplateWindow(tk.Toplevel):
         src = ttk.LabelFrame(outer, text="  ID по таблицам  ", padding=(12, 10))
         src.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
         if not self._source_scopes:
-            ttk.Label(src, text="Для этого шаблона не задан список таблиц.", style="Hint.TLabel").pack(anchor=tk.W)
+            ttk.Label(
+                src,
+                text="Для этого шаблона не задан список таблиц.",
+                style="Hint.TLabel",
+            ).pack(anchor=tk.W)
         for idx, scope in enumerate(self._source_scopes):
             row = ttk.Frame(src, style="Card.TFrame")
             row.grid(row=idx, column=0, sticky="ew", pady=4)
-            ttk.Label(row, text=self._source_labels.get(scope, scope), style="Card.TLabel").pack(side=tk.LEFT)
-            ttk.Label(row, text="ID:", style="Card.TLabel").pack(side=tk.LEFT, padx=(12, 6))
+            ttk.Label(
+                row, text=self._source_labels.get(scope, scope), style="Card.TLabel"
+            ).pack(side=tk.LEFT)
+            ttk.Label(row, text="ID:", style="Card.TLabel").pack(
+                side=tk.LEFT, padx=(12, 6)
+            )
             ent = _create_id_combobox(row, scope, width=14)
             ent.pack(side=tk.LEFT)
             self._source_rows.append((scope, ent))
@@ -1506,20 +1909,33 @@ class PresetTemplateWindow(tk.Toplevel):
         fmt.pack(fill=tk.X, pady=(0, 10))
         rf = ttk.Frame(fmt, style="Card.TFrame")
         rf.pack(fill=tk.X)
-        ttk.Radiobutton(rf, text="DOCX (Word)", variable=self.file_format, value="docx").pack(side=tk.LEFT, padx=(0, 20))
-        ttk.Radiobutton(rf, text="PDF", variable=self.file_format, value="pdf").pack(side=tk.LEFT)
+        ttk.Radiobutton(
+            rf, text="DOCX (Word)", variable=self.file_format, value="docx"
+        ).pack(side=tk.LEFT, padx=(0, 20))
+        ttk.Radiobutton(rf, text="PDF", variable=self.file_format, value="pdf").pack(
+            side=tk.LEFT
+        )
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X)
-        ttk.Button(bar, text="Сгенерировать и сохранить…", command=self._generate, style="Accent.TButton").pack(side=tk.RIGHT)
+        ttk.Button(
+            bar,
+            text="Сгенерировать и сохранить…",
+            command=self._generate,
+            style="Accent.TButton",
+        ).pack(side=tk.RIGHT)
 
     def _selected_sources(self) -> list[tuple[str, int]]:
         out: list[tuple[str, int]] = []
         for scope, ent in self._source_rows:
             raw = _extract_leading_id(ent.get().strip())
             if not raw:
-                raise ValueError(f"Укажите ID для таблицы '{self._source_labels.get(scope, scope)}'.")
+                raise ValueError(
+                    f"Укажите ID для таблицы '{self._source_labels.get(scope, scope)}'."
+                )
             if not raw.isdigit() or int(raw) <= 0:
-                raise ValueError(f"ID для таблицы '{self._source_labels.get(scope, scope)}' должен быть положительным целым числом.")
+                raise ValueError(
+                    f"ID для таблицы '{self._source_labels.get(scope, scope)}' должен быть положительным целым числом."
+                )
             out.append((scope, int(raw)))
         return out
 
@@ -1528,12 +1944,16 @@ class PresetTemplateWindow(tk.Toplevel):
         try:
             tpl_path = resolve_contract_template_path(self._stored_template)
             if not tpl_path or not os.path.isfile(tpl_path):
-                raise ValueError("Файл шаблона не найден. Проверьте библиотеку template или путь к внешнему файлу.")
+                raise ValueError(
+                    "Файл шаблона не найден. Проверьте библиотеку template или путь к внешнему файлу."
+                )
             source_pairs = self._selected_sources()
             file_ext = self.file_format.get()
             output_path = filedialog.asksaveasfilename(
                 defaultextension=f".{file_ext}",
-                filetypes=[("PDF", "*.pdf")] if file_ext == "pdf" else [("Word", "*.docx")],
+                filetypes=(
+                    [("PDF", "*.pdf")] if file_ext == "pdf" else [("Word", "*.docx")]
+                ),
                 title="Куда сохранить документ",
             )
             if not output_path:
@@ -1565,7 +1985,11 @@ class PresetTemplateWindow(tk.Toplevel):
 
 
 class DataEntryWindow(tk.Toplevel):
-    _TYPE_NAMES = {"user": "пользователя", "apartment": "недвижимости", "vehicle": "автомобиля"}
+    _TYPE_NAMES = {
+        "user": "пользователя",
+        "apartment": "недвижимости",
+        "vehicle": "автомобиля",
+    }
 
     def __init__(self, parent, data_type, edit_id=None):
         super().__init__(parent)
@@ -1588,9 +2012,11 @@ class DataEntryWindow(tk.Toplevel):
         outer.pack(fill=tk.BOTH, expand=True)
 
         ttk.Label(outer, text="Заполните поля", style="Title.TLabel").pack(anchor=tk.W)
-        ttk.Label(outer, text="Обязательные поля — по смыслу сделки; даты в формате дд.мм.гггг, где указано.", style="Subtitle.TLabel").pack(
-            anchor=tk.W, pady=(2, 10)
-        )
+        ttk.Label(
+            outer,
+            text="Обязательные поля — по смыслу сделки; даты в формате дд.мм.гггг, где указано.",
+            style="Subtitle.TLabel",
+        ).pack(anchor=tk.W, pady=(2, 10))
 
         wrap = ttk.Frame(outer)
         wrap.pack(fill=tk.BOTH, expand=True)
@@ -1599,7 +2025,9 @@ class DataEntryWindow(tk.Toplevel):
         vsb = ttk.Scrollbar(wrap, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, style="Card.TFrame", padding=(16, 12))
 
-        inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        inner.bind(
+            "<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
 
         cw = canvas.create_window((0, 0), window=inner, anchor="nw")
 
@@ -1622,7 +2050,9 @@ class DataEntryWindow(tk.Toplevel):
         fields = self._get_fields_config()
         self.entries = {}
         for idx, (label, field) in enumerate(fields):
-            ttk.Label(inner, text=label, style="Card.TLabel").grid(row=idx, column=0, padx=(0, 12), pady=5, sticky="ne")
+            ttk.Label(inner, text=label, style="Card.TLabel").grid(
+                row=idx, column=0, padx=(0, 12), pady=5, sticky="ne"
+            )
             if field in ("seller_id", "buyer_id"):
                 entry = _create_id_combobox(inner, APPLIES_USER, width=48)
             else:
@@ -1635,8 +2065,12 @@ class DataEntryWindow(tk.Toplevel):
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X, pady=(14, 0))
-        btn_text = "Сохранить изменения" if self.edit_id is not None else "Сохранить в базу"
-        ttk.Button(bar, text=btn_text, command=self._save, style="Accent.TButton").pack(side=tk.RIGHT)
+        btn_text = (
+            "Сохранить изменения" if self.edit_id is not None else "Сохранить в базу"
+        )
+        ttk.Button(bar, text=btn_text, command=self._save, style="Accent.TButton").pack(
+            side=tk.RIGHT
+        )
 
     def _get_fields_config(self):
         if self.data_type == "user":
@@ -1703,7 +2137,9 @@ class DataEntryWindow(tk.Toplevel):
             return
         row_idx = start_row
         for fid, title, _placeholder, value in rows:
-            ttk.Label(parent, text=title, style="Card.TLabel").grid(row=row_idx, column=0, padx=(0, 12), pady=5, sticky="ne")
+            ttk.Label(parent, text=title, style="Card.TLabel").grid(
+                row=row_idx, column=0, padx=(0, 12), pady=5, sticky="ne"
+            )
             ent = ttk.Entry(parent, width=48)
             ent.grid(row=row_idx, column=1, pady=5, sticky="ew")
             ent.insert(0, value)
@@ -1718,16 +2154,30 @@ class DataEntryWindow(tk.Toplevel):
                     data[key] = _extract_leading_id(data[key])
             is_edit = self.edit_id is not None
             if self.data_type == "user":
-                result = update_user(self.edit_id, **data) if is_edit else add_user(**data)
+                result = (
+                    update_user(self.edit_id, **data) if is_edit else add_user(**data)
+                )
             elif self.data_type == "apartment":
-                result = update_apartment(self.edit_id, **data) if is_edit else add_apartment(**data)
+                result = (
+                    update_apartment(self.edit_id, **data)
+                    if is_edit
+                    else add_apartment(**data)
+                )
             else:
-                result = update_vehicle(self.edit_id, **data) if is_edit else add_vehicle(**data)
+                result = (
+                    update_vehicle(self.edit_id, **data)
+                    if is_edit
+                    else add_vehicle(**data)
+                )
 
             if result[0]:
                 if is_edit and self._custom_entries:
-                    pairs = [(fid, ent.get()) for fid, ent in self._custom_entries.items()]
-                    ok_custom, msg_custom = save_entity_field_values(self.edit_id, pairs)
+                    pairs = [
+                        (fid, ent.get()) for fid, ent in self._custom_entries.items()
+                    ]
+                    ok_custom, msg_custom = save_entity_field_values(
+                        self.edit_id, pairs
+                    )
                     if not ok_custom:
                         messagebox.showerror("Ошибка", msg_custom)
                         return
@@ -1755,7 +2205,11 @@ class DataEntryWindow(tk.Toplevel):
 
 
 class DataViewWindow(tk.Toplevel):
-    _TITLES = {"users": "Пользователи", "apartments": "Недвижимость", "vehicles": "Автомобили"}
+    _TITLES = {
+        "users": "Пользователи",
+        "apartments": "Недвижимость",
+        "vehicles": "Автомобили",
+    }
 
     def __init__(self, parent, data_type):
         super().__init__(parent)
@@ -1780,12 +2234,18 @@ class DataViewWindow(tk.Toplevel):
             "vehicles": APPLIES_VEHICLE,
         }
         current_applies = applies_map[self.data_type]
-        ttk.Button(top, text="Просмотр меток", command=lambda a=current_applies: TagsViewerWindow(self, applies_filter=a)).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
+        ttk.Button(
+            top,
+            text="Просмотр меток",
+            command=lambda a=current_applies: TagsViewerWindow(self, applies_filter=a),
+        ).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Button(top, text="Обновить", command=self._refresh).pack(side=tk.RIGHT)
-        ttk.Button(top, text="Удалить выбранную строку", command=self._delete_selected).pack(side=tk.RIGHT, padx=(0, 10))
-        ttk.Button(top, text="Редактировать выбранную строку…", command=self._edit_selected).pack(side=tk.RIGHT, padx=(0, 10))
+        ttk.Button(
+            top, text="Удалить выбранную строку", command=self._delete_selected
+        ).pack(side=tk.RIGHT, padx=(0, 10))
+        ttk.Button(
+            top, text="Редактировать выбранную строку…", command=self._edit_selected
+        ).pack(side=tk.RIGHT, padx=(0, 10))
 
         table_frame = ttk.Frame(outer)
         table_frame.pack(fill=tk.BOTH, expand=True)
@@ -1793,7 +2253,9 @@ class DataViewWindow(tk.Toplevel):
         table_frame.grid_columnconfigure(0, weight=1)
 
         columns, _ = self._get_table_data()
-        self.tree = ttk.Treeview(table_frame, columns=columns, show="headings", selectmode=tk.BROWSE)
+        self.tree = ttk.Treeview(
+            table_frame, columns=columns, show="headings", selectmode=tk.BROWSE
+        )
         for col in columns:
             self.tree.heading(col, text=col)
             self.tree.column(col, width=140, minwidth=80, anchor=tk.W, stretch=tk.YES)
@@ -1847,7 +2309,9 @@ class DataViewWindow(tk.Toplevel):
         if selected_id is None:
             messagebox.showwarning("Нет выбора", "Выделите строку в таблице.")
             return
-        if not messagebox.askyesno("Удаление", f"Удалить выбранную запись (ID={selected_id})?"):
+        if not messagebox.askyesno(
+            "Удаление", f"Удалить выбранную запись (ID={selected_id})?"
+        ):
             return
         ok, msg = delete_entity(self.data_type, selected_id)
         if ok:
@@ -1855,6 +2319,7 @@ class DataViewWindow(tk.Toplevel):
             messagebox.showinfo("Готово", msg)
         else:
             messagebox.showerror("Ошибка", msg)
+
 
 class TemplateFieldManagerWindow(tk.Toplevel):
     def __init__(self, parent, default_applies_to: str = APPLIES_USER):
@@ -1882,10 +2347,14 @@ class TemplateFieldManagerWindow(tk.Toplevel):
 
         row = ttk.Frame(outer)
         row.pack(fill=tk.X, pady=(0, 12))
-        ttk.Label(row, text="Название поля:", style="Card.TLabel").pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Label(row, text="Название поля:", style="Card.TLabel").pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
         self._new_name = ttk.Entry(row, width=38)
         self._new_name.pack(side=tk.LEFT, padx=(0, 12))
-        ttk.Label(row, text="Таблица:", style="Card.TLabel").pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Label(row, text="Таблица:", style="Card.TLabel").pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
         self._scope_options = self._build_scope_options()
         self._scope_combo = ttk.Combobox(
             row,
@@ -1895,12 +2364,16 @@ class TemplateFieldManagerWindow(tk.Toplevel):
         )
         self._scope_combo.pack(side=tk.LEFT, padx=(0, 12))
         self._select_default_scope()
-        ttk.Button(row, text="Добавить поле", command=self._add_field, style="Accent.TButton").pack(side=tk.LEFT)
+        ttk.Button(
+            row, text="Добавить поле", command=self._add_field, style="Accent.TButton"
+        ).pack(side=tk.LEFT)
 
         lf = ttk.LabelFrame(outer, text="  Существующие поля  ", padding=(10, 8))
         lf.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
         cols = ("id", "name", "tag", "scope")
-        self._fields_tree = ttk.Treeview(lf, columns=cols, show="headings", height=14, selectmode=tk.BROWSE)
+        self._fields_tree = ttk.Treeview(
+            lf, columns=cols, show="headings", height=14, selectmode=tk.BROWSE
+        )
         self._fields_tree.heading("id", text="ID")
         self._fields_tree.column("id", width=60, anchor=tk.CENTER)
         self._fields_tree.heading("name", text="Название поля")
@@ -1916,14 +2389,20 @@ class TemplateFieldManagerWindow(tk.Toplevel):
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X)
-        ttk.Button(bar, text="Обновить список", command=self._reload_table).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(bar, text="Удалить выбранное поле", command=self._delete_selected).pack(side=tk.LEFT)
+        ttk.Button(bar, text="Обновить список", command=self._reload_table).pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
+        ttk.Button(
+            bar, text="Удалить выбранное поле", command=self._delete_selected
+        ).pack(side=tk.LEFT)
 
     def _reload_table(self):
         for iid in self._fields_tree.get_children():
             self._fields_tree.delete(iid)
         for fid, name, ph, scope in list_template_fields():
-            self._fields_tree.insert("", tk.END, values=(fid, name, ph, APPLIES_LABELS.get(scope, scope)))
+            self._fields_tree.insert(
+                "", tk.END, values=(fid, name, ph, APPLIES_LABELS.get(scope, scope))
+            )
 
     def _add_field(self):
         scope = self._selected_scope()
@@ -1941,7 +2420,10 @@ class TemplateFieldManagerWindow(tk.Toplevel):
     def _build_scope_options(self) -> list[tuple[str, str]]:
         options = [
             (APPLIES_USER, APPLIES_LABELS.get(APPLIES_USER, "Пользователь")),
-            (APPLIES_REAL_ESTATE, APPLIES_LABELS.get(APPLIES_REAL_ESTATE, "Недвижимость")),
+            (
+                APPLIES_REAL_ESTATE,
+                APPLIES_LABELS.get(APPLIES_REAL_ESTATE, "Недвижимость"),
+            ),
             (APPLIES_VEHICLE, APPLIES_LABELS.get(APPLIES_VEHICLE, "Автомобиль")),
         ]
         for _tid, title, table_name, _fields in list_custom_tables():
@@ -2002,7 +2484,9 @@ class TagsViewerWindow(tk.Toplevel):
         ).pack(anchor=tk.W, pady=(4, 10))
 
         cols = ("id", "name", "tag", "scope")
-        self._tree = ttk.Treeview(outer, columns=cols, show="headings", height=18, selectmode=tk.BROWSE)
+        self._tree = ttk.Treeview(
+            outer, columns=cols, show="headings", height=18, selectmode=tk.BROWSE
+        )
         for col, title, width in (
             ("id", "ID", 60),
             ("name", "Название поля", 240),
@@ -2010,7 +2494,9 @@ class TagsViewerWindow(tk.Toplevel):
             ("scope", "Тип", 160),
         ):
             self._tree.heading(col, text=title)
-            self._tree.column(col, width=width, anchor=tk.W if col != "id" else tk.CENTER)
+            self._tree.column(
+                col, width=width, anchor=tk.W if col != "id" else tk.CENTER
+            )
         vsb = ttk.Scrollbar(outer, orient=tk.VERTICAL, command=self._tree.yview)
         self._tree.configure(yscrollcommand=vsb.set)
         self._tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -2019,51 +2505,33 @@ class TagsViewerWindow(tk.Toplevel):
     def _reload(self):
         for iid in self._tree.get_children():
             self._tree.delete(iid)
-        builtin_tags: list[tuple[str, str, str, str]] = [
-            ("ФИО человека", "{Ext_User_FullName}", "Пользователь", APPLIES_USER),
-            ("Дата рождения человека", "{Ext_User_BirthDate}", "Пользователь", APPLIES_USER),
-            ("Серия паспорта человека", "{Ext_User_PassportSeries}", "Пользователь", APPLIES_USER),
-            ("Номер паспорта человека", "{Ext_User_PassportNumber}", "Пользователь", APPLIES_USER),
-            ("Дата выдачи паспорта человека", "{Ext_User_PassportIssuedDate}", "Пользователь", APPLIES_USER),
-            ("Кем выдан паспорт человека", "{Ext_User_PassportIssuedBy}", "Пользователь", APPLIES_USER),
-            ("Адрес человека", "{Ext_User_Address}", "Пользователь", APPLIES_USER),
-            ("Телефон человека", "{Ext_User_Phone}", "Пользователь", APPLIES_USER),
-            ("Место рождения человека", "{Ext_User_PlaceOfBirth}", "Пользователь", APPLIES_USER),
-            ("Адрес недвижимости", "{PropertyAddress}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Площадь недвижимости", "{PropertyArea}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Жилая площадь", "{PropertyLivingArea}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Комнаты", "{PropertyRooms}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Этаж", "{PropertyFloor}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Всего этажей", "{PropertyTotalFloors}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Кадастровый номер", "{PropertyCadastralNumber}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Цена недвижимости", "{PropertyPrice}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("ID продавца недвижимости", "{PropertySellerID}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("ID покупателя недвижимости", "{PropertyBuyerID}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Дата регистрации", "{PropertyRegistryDate}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Дата выписки", "{PropertyExtractDate}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Номер выписки", "{PropertyExtractNumber}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Документ собственности", "{PropertyOwnershipDoc}", "Недвижимость", APPLIES_REAL_ESTATE),
-            ("Марка и модель авто", "{VehicleBrandModel}", "Автомобиль", APPLIES_VEHICLE),
-            ("Категория авто", "{VehicleCategory}", "Автомобиль", APPLIES_VEHICLE),
-            ("Тип ПТС", "{VehicleTypePTS}", "Автомобиль", APPLIES_VEHICLE),
-            ("Регномер", "{VehicleRegNumber}", "Автомобиль", APPLIES_VEHICLE),
-            ("VIN", "{VehicleVIN}", "Автомобиль", APPLIES_VEHICLE),
-            ("Год выпуска", "{VehicleYear}", "Автомобиль", APPLIES_VEHICLE),
-            ("Двигатель", "{VehicleEngine}", "Автомобиль", APPLIES_VEHICLE),
-            ("Шасси", "{VehicleChassis}", "Автомобиль", APPLIES_VEHICLE),
-            ("Кузов", "{VehicleBody}", "Автомобиль", APPLIES_VEHICLE),
-            ("Цвет", "{VehicleColor}", "Автомобиль", APPLIES_VEHICLE),
-            ("Цена авто", "{VehiclePrice}", "Автомобиль", APPLIES_VEHICLE),
-        ]
-        for idx, (name, placeholder, scope_title, scope_code) in enumerate(builtin_tags, start=1):
+        seen: set[str] = set()
+        idx = 0
+        for name, placeholder, scope_title, scope_code in list_builtin_tag_rows():
             if self._applies_filter and scope_code != self._applies_filter:
                 continue
-            self._tree.insert("", tk.END, values=(f"B{idx}", name, placeholder, scope_title))
+            if placeholder in seen:
+                continue
+            seen.add(placeholder)
+            idx += 1
+            self._tree.insert(
+                "", tk.END, values=(f"B{idx}", name, placeholder, scope_title)
+            )
 
         for fid, name, placeholder, applies_to in list_template_fields():
             if self._applies_filter and applies_to != self._applies_filter:
                 continue
-            scope_title = APPLIES_LABELS.get(applies_to, "Новая таблица" if str(applies_to).startswith("custom:") else applies_to)
+            if placeholder in seen:
+                continue
+            seen.add(placeholder)
+            scope_title = APPLIES_LABELS.get(
+                applies_to,
+                (
+                    "Новая таблица"
+                    if str(applies_to).startswith("custom:")
+                    else applies_to
+                ),
+            )
             self._tree.insert("", tk.END, values=(fid, name, placeholder, scope_title))
 
 
@@ -2080,7 +2548,9 @@ class CustomTablesManagerWindow(tk.Toplevel):
     def _build(self):
         outer = ttk.Frame(self, padding=16)
         outer.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(outer, text="Пользовательские таблицы", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(outer, text="Пользовательские таблицы", style="Title.TLabel").pack(
+            anchor=tk.W
+        )
         ttk.Label(
             outer,
             text="Создавайте новые таблицы со своими полями. Они отображаются и редактируются как обычные списки.",
@@ -2090,7 +2560,9 @@ class CustomTablesManagerWindow(tk.Toplevel):
         ).pack(anchor=tk.W, pady=(4, 10))
 
         cols = ("id", "title", "table")
-        self._tree = ttk.Treeview(outer, columns=cols, show="headings", height=14, selectmode=tk.BROWSE)
+        self._tree = ttk.Treeview(
+            outer, columns=cols, show="headings", height=14, selectmode=tk.BROWSE
+        )
         self._tree.heading("id", text="ID")
         self._tree.column("id", width=60, anchor=tk.CENTER)
         self._tree.heading("title", text="Название")
@@ -2101,9 +2573,15 @@ class CustomTablesManagerWindow(tk.Toplevel):
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X, pady=(10, 0))
-        ttk.Button(bar, text="Создать таблицу…", command=self._create).pack(side=tk.LEFT)
-        ttk.Button(bar, text="Открыть таблицу", command=self._open).pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(bar, text="Удалить таблицу", command=self._delete).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(bar, text="Создать таблицу…", command=self._create).pack(
+            side=tk.LEFT
+        )
+        ttk.Button(bar, text="Открыть таблицу", command=self._open).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(bar, text="Удалить таблицу", command=self._delete).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         ttk.Button(bar, text="Обновить", command=self._reload).pack(side=tk.RIGHT)
 
     def _reload(self):
@@ -2175,10 +2653,14 @@ class NewCustomTableWindow(tk.Toplevel):
 
         f = ttk.LabelFrame(outer, text="  Параметры  ", padding=(12, 10))
         f.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(f, text="Название таблицы:", style="Card.TLabel").grid(row=0, column=0, sticky="e", padx=(0, 8), pady=6)
+        ttk.Label(f, text="Название таблицы:", style="Card.TLabel").grid(
+            row=0, column=0, sticky="e", padx=(0, 8), pady=6
+        )
         self._title_entry = ttk.Entry(f, width=48)
         self._title_entry.grid(row=0, column=1, sticky="ew", pady=6)
-        ttk.Label(f, text="Поля (по одному в строке):", style="Card.TLabel").grid(row=1, column=0, sticky="ne", padx=(0, 8), pady=6)
+        ttk.Label(f, text="Поля (по одному в строке):", style="Card.TLabel").grid(
+            row=1, column=0, sticky="ne", padx=(0, 8), pady=6
+        )
         self._fields_text = tk.Text(f, height=10, font=("Segoe UI", 10))
         self._fields_text.grid(row=1, column=1, sticky="nsew", pady=6)
         f.columnconfigure(1, weight=1)
@@ -2186,11 +2668,17 @@ class NewCustomTableWindow(tk.Toplevel):
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X, pady=(10, 0))
-        ttk.Button(bar, text="Создать", command=self._create, style="Accent.TButton").pack(side=tk.RIGHT)
+        ttk.Button(
+            bar, text="Создать", command=self._create, style="Accent.TButton"
+        ).pack(side=tk.RIGHT)
 
     def _create(self):
         title = self._title_entry.get()
-        fields = [ln.strip() for ln in self._fields_text.get("1.0", tk.END).splitlines() if ln.strip()]
+        fields = [
+            ln.strip()
+            for ln in self._fields_text.get("1.0", tk.END).splitlines()
+            if ln.strip()
+        ]
         ok, msg = create_custom_table(title, fields)
         if ok:
             messagebox.showinfo("Готово", msg)
@@ -2221,19 +2709,36 @@ class CustomTableDataWindow(tk.Toplevel):
         ttk.Button(
             top,
             text="Просмотр меток",
-            command=lambda: TagsViewerWindow(self, applies_filter=f"custom:{self.table_name}"),
+            command=lambda: TagsViewerWindow(
+                self, applies_filter=f"custom:{self.table_name}"
+            ),
         ).pack(side=tk.LEFT, padx=(12, 0))
         ttk.Button(top, text="Обновить", command=self._reload).pack(side=tk.RIGHT)
-        ttk.Button(top, text="Удалить выбранную строку", command=self._delete).pack(side=tk.RIGHT, padx=(0, 10))
-        ttk.Button(top, text="Редактировать выбранную строку…", command=self._edit).pack(side=tk.RIGHT, padx=(0, 10))
-        ttk.Button(top, text="Добавить строку", command=self._add, style="Accent.TButton").pack(side=tk.RIGHT, padx=(0, 10))
+        ttk.Button(top, text="Удалить выбранную строку", command=self._delete).pack(
+            side=tk.RIGHT, padx=(0, 10)
+        )
+        ttk.Button(
+            top, text="Редактировать выбранную строку…", command=self._edit
+        ).pack(side=tk.RIGHT, padx=(0, 10))
+        ttk.Button(
+            top, text="Добавить строку", command=self._add, style="Accent.TButton"
+        ).pack(side=tk.RIGHT, padx=(0, 10))
 
         cols = ["id", *[f["column"] for f in self.fields]]
-        self._display_names = {"id": "ID", **{f["column"]: f["name"] for f in self.fields}}
-        self._tree = ttk.Treeview(outer, columns=cols, show="headings", selectmode=tk.BROWSE)
+        self._display_names = {
+            "id": "ID",
+            **{f["column"]: f["name"] for f in self.fields},
+        }
+        self._tree = ttk.Treeview(
+            outer, columns=cols, show="headings", selectmode=tk.BROWSE
+        )
         for c in cols:
             self._tree.heading(c, text=self._display_names.get(c, c))
-            self._tree.column(c, width=160 if c != "id" else 70, anchor=tk.W if c != "id" else tk.CENTER)
+            self._tree.column(
+                c,
+                width=160 if c != "id" else 70,
+                anchor=tk.W if c != "id" else tk.CENTER,
+            )
         self._tree.pack(fill=tk.BOTH, expand=True, pady=(10, 0))
 
     def _reload(self):
@@ -2261,8 +2766,13 @@ class CustomTableDataWindow(tk.Toplevel):
             messagebox.showwarning("Нет выбора", "Выберите строку в таблице.")
             return
         row_id = int(vals[0])
-        initial = {f["column"]: (vals[idx + 1] if idx + 1 < len(vals) else "") for idx, f in enumerate(self.fields)}
-        wnd = CustomRowEditorWindow(self, self.table_name, self.fields, row_id=row_id, initial=initial)
+        initial = {
+            f["column"]: (vals[idx + 1] if idx + 1 < len(vals) else "")
+            for idx, f in enumerate(self.fields)
+        }
+        wnd = CustomRowEditorWindow(
+            self, self.table_name, self.fields, row_id=row_id, initial=initial
+        )
         self.wait_window(wnd)
         self._reload()
 
@@ -2272,7 +2782,9 @@ class CustomTableDataWindow(tk.Toplevel):
             messagebox.showwarning("Нет выбора", "Выберите строку в таблице.")
             return
         row_id = int(vals[0])
-        if not messagebox.askyesno("Удаление", f"Удалить выбранную запись (ID={row_id})?"):
+        if not messagebox.askyesno(
+            "Удаление", f"Удалить выбранную запись (ID={row_id})?"
+        ):
             return
         ok, msg = delete_custom_row(self.table_name, row_id)
         if ok:
@@ -2283,7 +2795,14 @@ class CustomTableDataWindow(tk.Toplevel):
 
 
 class CustomRowEditorWindow(tk.Toplevel):
-    def __init__(self, parent, table_name: str, fields: list[dict], row_id: int | None = None, initial: dict | None = None):
+    def __init__(
+        self,
+        parent,
+        table_name: str,
+        fields: list[dict],
+        row_id: int | None = None,
+        initial: dict | None = None,
+    ):
         super().__init__(parent)
         self.table_name = table_name
         self.fields = fields
@@ -2304,7 +2823,9 @@ class CustomRowEditorWindow(tk.Toplevel):
         canvas = tk.Canvas(wrap, highlightthickness=0, bg=COLORS["canvas_bg"])
         vsb = ttk.Scrollbar(wrap, orient=tk.VERTICAL, command=canvas.yview)
         inner = ttk.Frame(canvas, padding=(12, 8))
-        inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        inner.bind(
+            "<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
         cw = canvas.create_window((0, 0), window=inner, anchor="nw")
         canvas.bind("<Configure>", lambda e: canvas.itemconfigure(cw, width=e.width))
         canvas.configure(yscrollcommand=vsb.set)
@@ -2314,7 +2835,9 @@ class CustomRowEditorWindow(tk.Toplevel):
         for idx, f in enumerate(self.fields):
             name = str(f.get("name") or f.get("column"))
             col = str(f.get("column"))
-            ttk.Label(inner, text=name, style="Card.TLabel").grid(row=idx, column=0, sticky="e", padx=(0, 10), pady=5)
+            ttk.Label(inner, text=name, style="Card.TLabel").grid(
+                row=idx, column=0, sticky="e", padx=(0, 10), pady=5
+            )
             ent = ttk.Entry(inner, width=56)
             ent.grid(row=idx, column=1, sticky="ew", pady=5)
             ent.insert(0, str(self.initial.get(col, "")))
@@ -2323,7 +2846,9 @@ class CustomRowEditorWindow(tk.Toplevel):
 
         bar = ttk.Frame(outer)
         bar.pack(fill=tk.X, pady=(10, 0))
-        ttk.Button(bar, text="Сохранить", command=self._save, style="Accent.TButton").pack(side=tk.RIGHT)
+        ttk.Button(
+            bar, text="Сохранить", command=self._save, style="Accent.TButton"
+        ).pack(side=tk.RIGHT)
 
     def _save(self):
         payload = {col: ent.get() for col, ent in self._entries.items()}

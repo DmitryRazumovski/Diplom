@@ -12,7 +12,7 @@ from .template_field_operations import custom_replacements_for
 
 def pymupdf_available() -> bool:
     try:
-        import fitz  # noqa: F401
+        import fitz
 
         return True
     except ImportError:
@@ -53,11 +53,6 @@ def _placeholder_text_rect(fitz_mod, r, text: str, fontsize: float):
 def _write_filled_pdf_with_text_redaction(
     template_path: str, output_path: str, replacements: dict[str, str], fitz
 ) -> None:
-    """
-    Ищет в PDF литеральные строки меток (например {BuyerName}) и подменяет их значениями.
-    Сначала redaction без текста, затем insert_textbox с fontfile (Arial/DejaVu) — иначе
-    встроенный Helvetica не рисует кириллицу (в просмотрщике «????»).
-    """
     font_path = _unicode_ttf_for_pdf()
     if not font_path:
         raise ValueError(
@@ -66,7 +61,11 @@ def _write_filled_pdf_with_text_redaction(
         )
 
     doc = fitz.open(template_path)
-    keys = sorted((k for k in replacements if k is not None and str(k)), key=lambda k: len(str(k)), reverse=True)
+    keys = sorted(
+        (k for k in replacements if k is not None and str(k)),
+        key=lambda k: len(str(k)),
+        reverse=True,
+    )
     font_slot = 0
 
     def _next_font_name() -> str:
@@ -119,21 +118,27 @@ def _write_filled_pdf_with_text_redaction(
         doc.close()
 
 
-def _write_filled_pdf(template_path: str, output_path: str, replacements: dict[str, str]) -> None:
+def _write_filled_pdf(
+    template_path: str, output_path: str, replacements: dict[str, str]
+) -> None:
     try:
-        import fitz  # PyMuPDF
+        import fitz
     except ImportError:
         exe = sys.executable
         raise ValueError(
             "Для сохранения PDF с подстановкой меток нужен пакет PyMuPDF (импорт «fitz»).\n\n"
             f"Текущий интерпретатор Python:\n{exe}\n\n"
-            f"Установите:\n  \"{exe}\" -m pip install pymupdf\n\n"
+            f'Установите:\n  "{exe}" -m pip install pymupdf\n\n'
             "В PyCharm: Settings → Python Interpreter — выберите .venv проекта."
         ) from None
-    _write_filled_pdf_with_text_redaction(template_path, output_path, replacements, fitz)
+    _write_filled_pdf_with_text_redaction(
+        template_path, output_path, replacements, fitz
+    )
 
 
-def _build_re_apartment_replacements(buyer_id: int, seller_id: int, apartment_id: int) -> dict[str, str]:
+def _build_re_apartment_replacements(
+    buyer_id: int, seller_id: int, apartment_id: int
+) -> dict[str, str]:
     buyer = get_user_data(buyer_id)
     seller = get_user_data(seller_id)
     apt = get_apartment_data(apartment_id)
@@ -227,7 +232,9 @@ def _build_re_apartment_replacements(buyer_id: int, seller_id: int, apartment_id
     return replacements
 
 
-def _build_vehicle_replacements(buyer_id: int, seller_id: int, vehicle_id: int) -> dict[str, str]:
+def _build_vehicle_replacements(
+    buyer_id: int, seller_id: int, vehicle_id: int
+) -> dict[str, str]:
     buyer = get_user_data(buyer_id)
     seller = get_user_data(seller_id)
     vehicle = get_vehicle_data(vehicle_id)
@@ -332,8 +339,13 @@ def fill_template_for_sources_pdf(
 ) -> None:
     if not source_pairs:
         raise ValueError("Выберите хотя бы одну таблицу и укажите ID записи.")
-    replacements: dict[str, str] = {"{Date}": get_current_date(), "{Ext_Common_Date}": get_current_date()}
-    custom_tables = {table_name: fields for _tid, _title, table_name, fields in list_custom_tables()}
+    replacements: dict[str, str] = {
+        "{Date}": get_current_date(),
+        "{Ext_Common_Date}": get_current_date(),
+    }
+    custom_tables = {
+        table_name: fields for _tid, _title, table_name, fields in list_custom_tables()
+    }
 
     for applies_to, entity_id in source_pairs:
         eid = int(entity_id)
@@ -364,7 +376,9 @@ def fill_template_for_sources_pdf(
                     match_row = row
                     break
             if match_row is None:
-                raise ValueError(f"В таблице '{table_name}' запись с ID={eid} не найдена.")
+                raise ValueError(
+                    f"В таблице '{table_name}' запись с ID={eid} не найдена."
+                )
             for idx, f in enumerate(fields):
                 ph = str(f.get("placeholder") or "")
                 if not ph:

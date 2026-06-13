@@ -1,4 +1,3 @@
-# Папка template (рядом со скриптами) и имена файлов по типу документа
 from __future__ import annotations
 
 import os
@@ -100,19 +99,15 @@ def template_dir() -> Path:
 
 
 def list_template_docx_files() -> list[str]:
-    """Имена всех .docx в папке template (для вкладки template)."""
     d = template_dir()
     if not d.is_dir():
         return []
-    return sorted(p.name for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".docx")
+    return sorted(
+        p.name for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".docx"
+    )
 
 
 def resolve_contract_template_path(stored: str) -> str | None:
-    """
-    Восстанавливает путь к .docx для шаблона-кнопки.
-    Если в БД сохранён абсолютный/относительный путь к существующему файлу — используется он,
-    иначе ищется файл с таким именем в папке template/.
-    """
     s = (stored or "").strip()
     if not s:
         return None
@@ -128,7 +123,6 @@ def resolve_contract_template_path(stored: str) -> str | None:
 
 
 def ensure_default_templates() -> None:
-    """Создаёт папку template и недостающие .docx-заготовки с плейсхолдерами."""
     try:
         from docx import Document
         from docx.shared import Pt
@@ -144,7 +138,9 @@ def ensure_default_templates() -> None:
         if not body:
             continue
         doc = Document()
-        doc.add_heading("Шаблон-заготовка (замените своим файлом с тем же именем)", level=1)
+        doc.add_heading(
+            "Шаблон-заготовка (замените своим файлом с тем же именем)", level=1
+        )
         p = doc.add_paragraph()
         run = p.add_run(body)
         run.font.name = "Times New Roman"

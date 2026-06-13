@@ -21,7 +21,16 @@ def list_contract_types() -> list[tuple[int, str, str, str, str | None, list[str
                     tags = [str(x) for x in parsed]
             except Exception:
                 tags = []
-        out.append((r.id, r.title, r.template_filename, r.applies_to, r.custom_table_name, tags))
+        out.append(
+            (
+                r.id,
+                r.title,
+                r.template_filename,
+                r.applies_to,
+                r.custom_table_name,
+                tags,
+            )
+        )
     return out
 
 
@@ -41,7 +50,11 @@ def add_contract_type(
     if applies_to not in (APPLIES_USER, APPLIES_REAL_ESTATE, APPLIES_VEHICLE):
         return False, "Некорректная область применения."
     try:
-        tags_json = json.dumps([str(x) for x in (unknown_tags or [])], ensure_ascii=False) if unknown_tags else None
+        tags_json = (
+            json.dumps([str(x) for x in (unknown_tags or [])], ensure_ascii=False)
+            if unknown_tags
+            else None
+        )
         with session_scope() as s:
             s.add(
                 ContractType(
